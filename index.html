@@ -211,7 +211,7 @@ function fitView() {
   const r = renderer.domElement.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight;
   const tp = document.getElementById('top'), br = document.getElementById('bar');
   const T = Math.min(H * 0.32, tp ? tp.getBoundingClientRect().bottom - r.top : 0) + 4, B = H - Math.min(H * 0.3, br ? r.bottom - br.getBoundingClientRect().top : 0) - 4, L = 4, Rr = W - 4;
-  const pts = []; for (const x of [-COLS / 2 - 0.7, COLS / 2 + 0.7]) for (const z of [-ROWS / 2 - 0.35, ROWS / 2 + 0.35]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
+  const pts = []; for (const x of [-COLS / 2 - 1.2, COLS / 2 + 1.3]) for (const z of [-ROWS / 2 - 0.35, ROWS / 2 + 0.35]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
   const ground = (px, py) => { _f2.set(px / W * 2 - 1, -py / H * 2 + 1); _fr.setFromCamera(_f2, camera); return _fr.ray.intersectPlane(_fp, new THREE.Vector3()) || new THREE.Vector3(); };
   cam.tx = 0; cam.tz = 0; cam.dist = 16;
   for (let it = 0; it < 14; it++) {
@@ -319,20 +319,21 @@ for (const x of [-COLS / 2 - 0.15, COLS / 2 + 0.15]) part('box', 0x9a7a4a, 0.3, 
 
 // đường đất (vẽ theo đường quái đi, đổi khi xây tường)
 const DIRT = new THREE.Color(0xe0bb72), DIRT2 = new THREE.Color(0xb88c4a);
-const dirtEdge = new THREE.InstancedMesh(G.cyl, new THREE.MeshLambertMaterial({ color: 0xb88c4a }), N + 40);
-const dirtTop = new THREE.InstancedMesh(G.cyl, new THREE.MeshLambertMaterial({ color: 0xe0bb72 }), N + 40);
-const dirtDots = new THREE.InstancedMesh(G.ico, new THREE.MeshLambertMaterial({ color: 0xc9a060 }), N + 40);
+const DN = N * 4 + 80;
+const dirtEdge = new THREE.InstancedMesh(G.cyl, new THREE.MeshLambertMaterial({ color: 0xa87a3e }), DN);
+const dirtTop = new THREE.InstancedMesh(G.cyl, new THREE.MeshLambertMaterial({ color: 0xe0bb72 }), DN);
+const dirtDots = new THREE.InstancedMesh(G.ico, new THREE.MeshLambertMaterial({ color: 0xc9a060 }), DN);
 for (const m of [dirtEdge, dirtTop, dirtDots]) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); }
 const dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), dv = new THREE.Vector3(), ds = new THREE.Vector3();
-const jit = Array.from({ length: N + 40 }, () => [rnd(-0.12, 0.12), rnd(-0.12, 0.12), rnd(0.9, 1.1), rnd(0, 6)]);
+const jit = Array.from({ length: DN }, () => [rnd(-0.02, 0.02), rnd(-0.02, 0.02), rnd(0.98, 1.02), rnd(0, 6)]);
 function paintDirt(pts) {
   let n = 0;
   for (const p of pts) {
     const j = jit[n] || [0, 0, 1, 0];
-    dm.compose(dv.set(p.x + j[0], 0.012, p.z + j[1]), dq.identity(), ds.set(1.5 * j[2], 0.02, 1.5 * j[2])); dirtEdge.setMatrixAt(n, dm);
-    dm.compose(dv.set(p.x + j[0] * 0.5, 0.02, p.z + j[1] * 0.5), dq.identity(), ds.set(1.2 * j[2], 0.02, 1.2 * j[2])); dirtTop.setMatrixAt(n, dm);
-    dm.compose(dv.set(p.x + Math.cos(j[3]) * 0.35, 0.03, p.z + Math.sin(j[3]) * 0.35), dq.setFromEuler(new THREE.Euler(0, j[3], 0)), ds.set(0.12, 0.05, 0.1)); dirtDots.setMatrixAt(n, dm);
-    if (++n >= N + 40) break;
+    dm.compose(dv.set(p.x + j[0], 0.012, p.z + j[1]), dq.identity(), ds.set(0.98 * j[2], 0.02, 0.98 * j[2])); dirtEdge.setMatrixAt(n, dm);
+    dm.compose(dv.set(p.x + j[0] * 0.5, 0.02, p.z + j[1] * 0.5), dq.identity(), ds.set(0.82 * j[2], 0.02, 0.82 * j[2])); dirtTop.setMatrixAt(n, dm);
+    dm.compose(dv.set(p.x + Math.cos(j[3]) * 0.35, 0.03, p.z + Math.sin(j[3]) * 0.25), dq.setFromEuler(new THREE.Euler(0, j[3], 0)), n % 3 ? ds.set(0, 0, 0) : ds.set(0.09, 0.04, 0.07)); dirtDots.setMatrixAt(n, dm);
+    if (++n >= DN) break;
   }
   for (const m of [dirtEdge, dirtTop, dirtDots]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
 }
@@ -380,17 +381,62 @@ const foamM = instanced('box', 0xe8f8ff, foam, ([x, z]) => [[x, 0.05, z], 0, [rn
 const bridge = new THREE.Group(); bridge.position.set(-COLS / 2 - 4, 0, -ROWS / 2 - 4.5); scene.add(bridge);
 for (let k = 0; k < 9; k++) part('box', 0xa0703c, 1.8, 0.1, 0.38, 0, 0.18 + Math.sin(k / 8 * Math.PI) * 0.25, -1.8 + k * 0.45, bridge);
 for (const x of [-0.85, 0.85]) part('box', 0x7a4a26, 0.08, 0.08, 4, x, 0.65, 0, bridge);
-// lối vào: cổng gỗ có đuốc
-const gate = new THREE.Group(); gate.position.set(-COLS / 2 - 0.65, 0, 0); gate.scale.setScalar(0.5); scene.add(gate);
-for (const z of [-1.6, 1.6]) { part('cyl', 0x7a4a26, 0.35, 2.6, 0.35, 0, 1.3, z, gate); part('cone', 0x6b3a1a, 0.5, 0.6, 0.5, 0, 2.9, z, gate); part('sph', 0xffa020, 0.3, 0.4, 0.3, 0, 2.4, z, gate, 0xff6a00); }
-part('box', 0x8b5a2b, 0.3, 0.35, 3.6, 0, 2.4, 0, gate); part('box', 0xc0392b, 0.05, 0.9, 1.4, 0.18, 1.85, 0, gate);
-for (let k = 0; k < 5; k++) part('box', 0x6b6f5a, rnd(0.5, 0.8), rnd(0.5, 0.9), rnd(0.5, 0.8), -COLS / 2 - rnd(1.5, 4), 0.25, (k < 3 ? -1 : 1) * rnd(3.4, 4.5), scene).rotation.y = rnd(0, 3);
-// căn cứ: thành đá + làng nhà tranh
-const baseG = new THREE.Group(); const BS = 0.48; baseG.position.set(COLS / 2 + 1.0, 0, 0); baseG.scale.setScalar(BS); scene.add(baseG);
-part('box', 0xb8b0a0, 2.6, 2.2, 5.2, 0, 1.1, 0, baseG); part('box', 0x6a4a2a, 0.1, 1.4, 1.6, -1.31, 0.7, 0, baseG);
-for (let k = 0; k < 6; k++) part('box', 0xb8b0a0, 0.4, 0.4, 0.5, -1.1, 2.4, -2.2 + k * 0.88, baseG);
-for (const z of [-2.5, 2.5]) { part('cyl8', 0xa89f8e, 1.4, 3.6, 1.4, 0, 1.8, z, baseG); part('cone', 0x2f6fd0, 1.8, 1.5, 1.8, 0, 4.35, z, baseG); }
-part('cyl', 0x3b2a1a, 0.08, 2.4, 0.08, 0, 3.4, 0, baseG); const flag = part('box', 0x2f6fd0, 0.05, 0.6, 1, 0, 4.2, 0.5, baseG);
+// lối vào: cổng địa ngục (đá đen, sừng, đầu lâu, cổng lửa đỏ cuộn xoáy, nền cháy xém)
+const gate = new THREE.Group(); gate.position.set(-COLS / 2 - 0.85, 0, cz(ENTRY[ENTRY.length - 1])); gate.scale.setScalar(0.5); gate.rotation.y = -0.6; scene.add(gate); // xoay chéo cho nhìn thấy mặt cổng
+{ const bas = 0x2b2228, bas2 = 0x3d3036, bone = 0xe8dcc0, lava = 0xff5a1a;
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshLambertMaterial({ color: 0x3a2420 })); scorch.rotation.x = -Math.PI / 2; scorch.scale.set(1.5, 2.4, 1); scorch.position.set(-0.9, 0.03, 0); gate.add(scorch);
+  for (let k = 0; k < 7; k++) { const c = part('box', 0xff7a22, rnd(0.4, 1.0), 0.02, 0.07, rnd(-2.0, -0.2), 0.05, rnd(-1.8, 1.8), gate, 0xff4400); c.rotation.y = rnd(0, 3); }
+  part('box', bas, 1.2, 0.3, 4.6, 0, 0.15, 0, gate); part('box', bas2, 1.4, 0.12, 4.9, 0, 0.36, 0, gate);
+  for (const z of [-1.55, 1.55]) {
+    part('box', bas, 1.0, 3.2, 0.9, 0, 1.9, z, gate); part('box', bas2, 1.15, 0.3, 1.05, 0, 0.55, z, gate); part('box', bas2, 1.15, 0.25, 1.05, 0, 3.4, z, gate);
+    for (let k = 0; k < 3; k++) part('cone', bas2, 0.28, 0.6, 0.28, rnd(-0.3, 0.3), 3.75, z + (k - 1) * 0.3, gate).rotation.z = rnd(-0.2, 0.2);
+    const sk = grp0(gate, 0.52, 2.3, z); part('sph', bone, 0.42, 0.4, 0.38, 0, 0, 0, sk); part('box', bone, 0.26, 0.14, 0.3, 0, -0.2, 0, sk);
+    for (const dz of [-0.09, 0.09]) part('sph', 0xff3300, 0.1, 0.1, 0.06, 0.18, 0.03, dz, sk, 0xff2200);
+    const th = grp0(gate, 0.5, 1.2, z); part('cyl', 0x4a3020, 0.08, 0.5, 0.08, 0, 0, 0, th); part('cone', 0xffaa22, 0.2, 0.36, 0.2, 0, 0.36, 0, th, 0xff6600);
+    for (let k = 0; k < 4; k++) part('box', 0xff6a1a, 0.04, rnd(0.6, 1.2), 0.05, 0.47, rnd(1, 2.8), z + rnd(-0.35, 0.35), gate, 0xff3300).rotation.x = rnd(-0.5, 0.5);
+  }
+  for (let k = 0; k < 9; k++) { const a = Math.PI * (k / 8), y = 3.55 + Math.sin(a) * 0.9, zz = -Math.cos(a) * 1.55; const st = part('box', k % 2 ? bas : bas2, 1.05, 0.55, 0.55, 0, y, zz, gate); st.rotation.x = -Math.cos(a) * 0.9; }
+  for (const zs of [-1, 1]) { const h = part('cone', bone, 0.4, 1.6, 0.4, 0, 4.5, zs * 1.2, gate); h.rotation.x = zs * 0.75; part('cone', bone, 0.25, 0.8, 0.25, 0, 5.1, zs * 1.85, gate).rotation.x = zs * 1.5; }
+  const big = grp0(gate, 0.55, 4.25, 0); part('sph', bone, 0.75, 0.68, 0.64, 0, 0, 0, big); part('box', bone, 0.4, 0.2, 0.46, 0, -0.34, 0, big);
+  for (const dz of [-0.15, 0.15]) part('sph', 0xff2a00, 0.17, 0.17, 0.08, 0.3, 0.04, dz, big, 0xff2200);
+  for (let k = 0; k < 4; k++) part('box', 0x1a1014, 0.03, 0.08, 0.05, 0.31, -0.3, -0.12 + k * 0.08, big);
+}
+function grp0(par, x = 0, y = 0, z = 0) { const p = new THREE.Group(); p.position.set(x, y, z); par.add(p); return p; }
+const portal = new THREE.Group(); portal.position.set(0.05, 1.85, 0); gate.add(portal);
+{ const pm = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false });
+  const rings = []; const pg = new THREE.CircleGeometry(1, 40); const d = new THREE.Mesh(pg, pm(0x5a0a0a, 0.95)); d.scale.set(1.45, 1.75, 1); d.rotation.y = Math.PI / 2; portal.add(d);
+  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.35 + k * 0.32, 0.5 + k * 0.32, 40, 1, 0, Math.PI * 1.4), pm([0xff9a20, 0xff5a10, 0xd0200a][k], 0.85)); r.rotation.y = Math.PI / 2; r.position.x = 0.02 + k * 0.01; r.scale.y = 1.2; portal.add(r); rings.push(r); }
+  portal.userData.rings = rings;
+  portal.userData.core = part('sph', 0xffcc44, 0.35, 0.42, 0.05, 0.05, 0, 0, portal, 0xff9900); }
+for (let k = 0; k < 5; k++) part('box', 0x3a3038, rnd(0.5, 0.8), rnd(0.5, 0.9), rnd(0.5, 0.8), -COLS / 2 - rnd(1.5, 4), 0.25, (k < 3 ? -1 : 1) * rnd(3.4, 4.5), scene).rotation.y = rnd(0, 3);
+// căn cứ: cửa thành đá (tường thành dài, 2 tháp tròn mái xanh, cổng vòm gỗ đinh sắt, song chắn, cờ)
+const baseG = new THREE.Group(); const BS = 0.5; baseG.position.set(COLS / 2 + 1.15, 0, cz(BASE[0])); baseG.scale.setScalar(BS); baseG.rotation.y = 0.5; scene.add(baseG);
+{ const st = 0xc9c0ae, st2 = 0xb3aa98, st3 = 0xa39a88, wood = 0x8b5a2b, iron = 0x3a3a3a, roofC = 0x2f6fd0, gold = 0xffcc33;
+  part('box', st2, 1.6, 0.3, 9.4, 0.1, 0.15, 0, baseG);
+  for (const zs of [-1, 1]) {
+    part('box', st, 1.2, 2.4, 2.4, 0, 1.2, zs * 3.6, baseG);
+    for (let k = 0; k < 3; k++) part('box', st, 0.4, 0.4, 0.5, -0.4, 2.6, zs * (2.7 + k * 0.9), baseG);
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) part('box', (r + q) % 2 ? st2 : st3, 0.04, 0.32, 0.9, -0.61, 0.4 + r * 0.55, zs * (2.6 + q * 1.1 + (r % 2) * 0.4), baseG);
+    const tw = grp0(baseG, 0, 0, zs * 1.75);
+    part('cyl8', st2, 1.75, 3.6, 1.75, 0, 1.8, 0, tw); part('cyl8', st, 1.95, 0.35, 1.95, 0, 3.7, 0, tw);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; part('box', st, 0.35, 0.35, 0.35, Math.sin(a) * 0.85, 4.0, Math.cos(a) * 0.85, tw); }
+    part('cone', roofC, 2.1, 1.7, 2.1, 0, 4.9, 0, tw); part('sph', gold, 0.18, 0.18, 0.18, 0, 5.8, 0, tw, 0x553300);
+    part('box', 0x1a1a1a, 0.06, 0.5, 0.22, -0.88, 2.4, 0, tw); part('box', 0x1a1a1a, 0.06, 0.4, 0.2, -0.88, 1.2, 0, tw);
+    const bn = part('box', 0xc0392b, 0.04, 1.1, 0.6, -0.9, 2.6, zs * 0.25 * 0, tw); bn.position.y = 3.0; part('box', gold, 0.05, 0.12, 0.6, -0.91, 2.5, 0, tw, 0x553300);
+  }
+  // nhà cổng + vòm
+  part('box', st, 1.3, 1.1, 2.6, 0, 3.0, 0, baseG);
+  for (let k = 0; k < 4; k++) part('box', st, 0.4, 0.4, 0.45, -0.45, 3.75, -1.05 + k * 0.7, baseG);
+  for (let k = 0; k < 9; k++) { const a = Math.PI * (k / 8), y = 2.05 + Math.sin(a) * 0.55, zz = -Math.cos(a) * 1.0; const v = part('box', k % 2 ? st2 : st3, 0.3, 0.32, 0.36, -0.62, y, zz, baseG); v.rotation.x = -Math.cos(a) * 0.9; }
+  for (const zz of [-1.05, 1.05]) part('box', st3, 1.3, 2.1, 0.25, 0, 1.05, zz, baseG);
+  // cánh cửa gỗ đinh sắt (2 cánh hé mở), song chắn kéo lên một nửa
+  for (const zs of [-1, 1]) { const dr = grp0(baseG, -0.3, 0, zs * 0.92); dr.rotation.y = zs * 0.5; part('box', wood, 0.14, 2.0, 0.9, 0, 1.0, -zs * 0.45, dr);
+    for (const y of [0.4, 1.0, 1.6]) part('box', iron, 0.16, 0.08, 0.92, 0, y, -zs * 0.45, dr); for (let k = 0; k < 3; k++) part('sph', iron, 0.07, 0.07, 0.07, -0.08, 0.7 + k * 0.6, -zs * (0.2 + k * 0.2), dr); }
+  for (let k = 0; k < 6; k++) part('box', iron, 0.06, 0.6, 0.06, -0.5, 2.25, -0.85 + k * 0.34, baseG); part('box', iron, 0.06, 0.06, 1.9, -0.5, 1.95, 0, baseG);
+  part('box', wood, 0.08, 0.5, 1.0, -0.68, 3.0, 0, baseG); part('box', gold, 0.09, 0.3, 0.3, -0.7, 3.0, 0, baseG, 0x553300);
+  for (const zs of [-0.95, 0.95]) { const tch = grp0(baseG, -0.75, 1.9, zs); part('cyl', 0x4a3020, 0.07, 0.35, 0.07, 0, 0, 0, tch); part('cone', 0xffaa22, 0.18, 0.3, 0.18, 0, 0.28, 0, tch, 0xff6600); }
+}
+part('cyl', 0x3b2a1a, 0.08, 2.4, 0.08, 0, 4.6, 0, baseG); const flag = part('box', 0x2f6fd0, 0.05, 0.6, 1, 0, 5.4, 0.5, baseG);
 function hut(x, z, r) {
   const h = new THREE.Group(); h.position.set(x, 0, z); h.rotation.y = r; h.scale.setScalar(0.6); scene.add(h);
   part('box', 0xe8d8b0, 1.6, 1, 1.4, 0, 0.5, 0, h); part('box', 0x7a4a26, 0.35, 0.6, 0.05, 0, 0.3, 0.71, h);
@@ -399,7 +445,7 @@ function hut(x, z, r) {
   part('cone', 0xc99a28, 2.5, 0.15, 2.2, 0, 1.0, 0, h).rotation.y = Math.PI / 4;
   inkMerge(h, null, 1.03);
 }
-inkMerge(baseG, { flag }, 1.03); inkMerge(gate, null, 1.04);
+inkMerge(baseG, { flag }, 1.03); inkMerge(gate, { portal }, 1.04);
 // gộp các khối cảnh tĩnh đặt thẳng vào scene (đồi, viền đá...) thành 1 lưới, không thêm viền
 { const deco = new THREE.Group(), mv = scene.children.filter(o => o.isMesh && o.material.isMeshToonMaterial && o.material.emissive.getHex() === 0 && !o.material.transparent && !o.isInstancedMesh && !o.children.length);
   for (const o of mv) { scene.remove(o); deco.add(o); } scene.add(deco); inkMerge(deco, null, 1.0); deco.traverse(o => { if (o.userData.merged && o.material === LINE) o.visible = false; }); }
@@ -1213,8 +1259,8 @@ function drawPath() {
   for (let k = 0; k < N && S.dist[i] > 0 && S.dist[i] < 1e9; k++) { pts.push(new THREE.Vector3(cx(i % COLS), 0.08, cz((i / COLS) | 0))); i = nextCell(i); }
   pts.push(new THREE.Vector3(cx(i % COLS), 0.08, cz((i / COLS) | 0)), new THREE.Vector3(COLS / 2 + 0.5, 0.08, cz((i / COLS) | 0)));
   pathLine.geometry.dispose(); pathLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
-  const dense = []; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], n = Math.max(1, Math.round(a.distanceTo(b) / 0.7)); for (let q = 0; q < n; q++) dense.push(a.clone().lerp(b, q / n)); } dense.push(pts[pts.length - 1]);
-  for (let k = 1; k <= 8; k++) dense.push(new THREE.Vector3(-COLS / 2 - 1 - k * 0.7, 0, cz(ENTRY[ENTRY.length - 1])));
+  const dense = []; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], n = Math.max(1, Math.round(a.distanceTo(b) / 0.25)); for (let q = 0; q < n; q++) dense.push(a.clone().lerp(b, q / n)); } dense.push(pts[pts.length - 1]);
+  
   paintDirt(dense);
 }
 function nextCell(i) {
@@ -1589,6 +1635,9 @@ function loop(now) {
   for (const f of fx) { f.t += dt; f.upd(Math.min(1, f.t / f.life), dt); if (f.t >= f.life) { if (f.fin) f.fin(); if (f.m) { scene.remove(f.m); if (!f.keep && f.m.geometry) f.m.geometry.dispose(); } f.done = true; } }
   for (let i = fx.length - 1; i >= 0; i--) if (fx[i].done) fx.splice(i, 1);
   flag.rotation.y = Math.sin(t * 3) * 0.3;
+  portal.userData.rings.forEach((r, k) => r.rotation.x += dt * (1.2 + k * 0.7) * (k % 2 ? -1 : 1));
+  portal.scale.setScalar(1 + Math.sin(t * 3) * 0.04); portal.userData.core.material.emissive.setRGB(1, 0.45 + Math.sin(t * 5) * 0.15, 0);
+  if (Math.random() < dt * 4) burst(gate.position.x + rnd(-0.5, 0.3), rnd(0.2, 1.5), gate.position.z + rnd(-0.6, 0.6), 0xff8a22, 1, 0.5, 0.9, 0.05, -0.6, 0xff4400);
   foamM.position.x = Math.sin(t * 0.25) * 3; water.material.emissive.setRGB(0.04, 0.22 + Math.sin(t * 1.5) * 0.03, 0.33);
   if (baseHitT > 0) baseHitT -= dt; baseG.scale.setScalar(BS * (1 + Math.max(0, baseHitT) * 0.25));
   placeCam();
