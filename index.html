@@ -190,8 +190,26 @@ const DIR_TILT_P = new THREE.Vector3(0.72, 1, 0).normalize(), DIR_TOP_P = new TH
 let topView = false;
 function applyDir() { const port = camera.aspect < 1; CAMDIR.copy(port ? (topView ? DIR_TOP_P : DIR_TILT_P) : (topView ? DIR_TOP : DIR_TILT)); }
 // khoảng cách camera vừa khít bản đồ theo tỉ lệ màn hình
-function fitDist() { const port = camera.aspect < 1, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), hw = (port ? ROWS : COLS) / 2 + 1, hh = (port ? COLS : ROWS) / 2 + (port ? 1 : 1.8); return Math.max(hw / (t * camera.aspect), hh / t) * 0.95; }
 const cam = { tx: 0, tz: 0, dist: 18 };
+// canh khung: tìm khoảng cách + tâm camera để cả sân (kèm cổng, thành) lọt vừa vùng trống giữa thanh trên và thanh công cụ dưới
+const _fv = new THREE.Vector3(), _fr = new THREE.Raycaster(), _fp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _f2 = new THREE.Vector2();
+function fitView() {
+  const r = renderer.domElement.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight;
+  const tp = document.getElementById('top'), br = document.getElementById('bar');
+  const T = Math.min(H * 0.32, tp ? tp.getBoundingClientRect().bottom - r.top : 0) + 4, B = H - Math.min(H * 0.3, br ? r.bottom - br.getBoundingClientRect().top : 0) - 4, L = 4, Rr = W - 4;
+  const pts = []; for (const x of [-COLS / 2 - 0.9, COLS / 2 + 0.9]) for (const z of [-ROWS / 2 - 0.35, ROWS / 2 + 0.35]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
+  const ground = (px, py) => { _f2.set(px / W * 2 - 1, -py / H * 2 + 1); _fr.setFromCamera(_f2, camera); return _fr.ray.intersectPlane(_fp, new THREE.Vector3()) || new THREE.Vector3(); };
+  cam.tx = 0; cam.tz = 0; cam.dist = 16;
+  for (let it = 0; it < 14; it++) {
+    placeCam(); camera.updateMatrixWorld(true);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) { _fv.copy(p).project(camera); const px = (_fv.x + 1) / 2 * W, py = (1 - _fv.y) / 2 * H; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+    const k = Math.max((x1 - x0) / (Rr - L), (y1 - y0) / (B - T));
+    const a = ground(W / 2, H / 2), b = ground(W / 2 + (x0 + x1) / 2 - (L + Rr) / 2, H / 2 + (y0 + y1) / 2 - (T + B) / 2);
+    cam.tx += b.x - a.x; cam.tz += b.z - a.z; cam.dist *= 1 + (k - 1) * 0.85;
+  }
+  cam.dist = Math.max(6, Math.min(40, cam.dist)); resize.fw = W; resize.fh = H;
+}
 function placeCam() {
   camera.position.set(cam.tx + CAMDIR.x * cam.dist, CAMDIR.y * cam.dist, cam.tz + CAMDIR.z * cam.dist);
   camera.lookAt(cam.tx, 0, cam.tz);
@@ -554,7 +572,7 @@ function animEnemy(e, t, dt) {
 
 // ---------- mô hình tháp ----------
 // chiều cao bệ tháp; pháo phòng không đặt trên ụ bê tông thấp để chân càng tì xuống nền
-const pedH = (type, lv) => type === 'phao' && lv === 1 ? 0.14 : [0.5, 0.65, 0.8][lv];
+const pedH = (type, lv) => type === 'phao' && lv === 1 ? 0.14 : [0.36, 0.46, 0.56][lv];
 function towerModel(type, lv) {
   const g = new THREE.Group(), h = pedH(type, lv);
   blob(g, 1.3, 0.01);
@@ -936,6 +954,9 @@ function wallModel() {
 // ================= HIỆU ỨNG =================
 const fx = [], FXMAX = 450;
 const back = k => 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;
+// giật khi bắn: bật nhanh rồi nảy tắt dần (lò xo), s = giây kể từ lúc bắn
+const kickC = s => s < 0.04 ? s / 0.04 : s > 0.6 ? 0 : Math.exp(-(s - 0.04) * 11) * Math.cos((s - 0.04) * 20);
+const easeO = k => 1 - (1 - k) ** 3, easeIO = k => k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
 function boom(x, z, r, color = 0xffaa33, y = 0.3) {
   const m = new THREE.Mesh(G.sph, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })); m.position.set(x, y, z); scene.add(m);
   fx.push({ m, t: 0, life: 0.35, keep: true, upd(k) { m.scale.setScalar(r * 2 * (0.25 + 0.9 * Math.sqrt(k))); m.material.opacity = 0.85 * (1 - k); } });
@@ -1132,11 +1153,11 @@ function update(dt) {
     t.cd -= dt;
     if (t.type === 'xe') { if (!t.carOut && t.cd <= 0) { const tg = targetFor(t.x, t.z, T.range[lv]); if (tg) launchCar(t, tg); } continue; }
     const tg = targetFor(t.x, t.z, T.range[lv]);
-    if (tg) t.A.head.rotation.y = Math.atan2(tg.x - t.x, tg.z - t.z);
+    if (tg) { t.aim = Math.atan2(tg.x - t.x, tg.z - t.z); t.idle = 0; } else t.idle = (t.idle || 0) + dt;
     if (!tg || t.cd > 0) continue;
-    t.cd = 1 / T.rate[lv]; t.kick = 0.12; t.zapT = 0.15;
+    t.cd = 1 / T.rate[lv]; t.kick = 0.12; t.fireT = 0; t.zapT = 0.15; if (lv === 2 && t.type === 'sung') t.spinV = 30;
     if (T.kind === 'zap') {
-      const ch = chainFrom(tg, T.chain[lv], 1.8), pts = [new THREE.Vector3(t.x, 0.62 + [0.5, 0.65, 0.8][lv] + t.A.zapY, t.z)];
+      const ch = chainFrom(tg, T.chain[lv], 1.8), pts = [new THREE.Vector3(t.x, 0.62 + pedH(t.type, lv) + t.A.zapY, t.z)];
       for (const e of ch) { hurt(e, T.dmg[lv]); pts.push(new THREE.Vector3(e.x, 0.6 * e.size + 0.3, e.z)); }
       bolt(pts);
     } else fire(t, tg);
@@ -1169,17 +1190,17 @@ function update(dt) {
   S.enemies = S.enemies.filter(e => !e.dead); S.shots = S.shots.filter(s => !s.done); S.cars = S.cars.filter(c => !c.done);
 }
 function fire(t, tg) {
-  const T = TOWERS[t.type], lv = t.lv, ang = t.A.head.rotation.y, h = pedH(t.type, lv) + 0.62;
+  const T = TOWERS[t.type], lv = t.lv, ang = t.aim ?? t.A.head.rotation.y, h = pedH(t.type, lv) + 0.62;
   const fw = t.A.muzzle || 0.45, sx = t.x + Math.sin(ang) * fw, sz = t.z + Math.cos(ang) * fw, sy = h + (t.type === 'phao' ? [0.45, 1.0, 0.75][lv] : t.type === 'cung' ? [0.55, 0.6, 0.65][lv] : 0.4);
   if (t.A.missiles) { const ms = t.A.missiles, m = ms[(t.mi = ((t.mi || 0) + 1) % ms.length)]; m.userData.r = Math.min(1.2, 0.6 / T.rate[lv]); }
   let g, sp = 12, arc = 0, spin = false, trail = false;
-  if (t.type === 'cung') { g = part('box', T.pc, 0.04, 0.04, 0.45); part('cone', 0x888888, 0.07, 0.12, 0.07, 0, 0, 0.25, g).rotation.x = Math.PI / 2; sp = 13; arc = 0.9; }
+  if (t.type === 'cung') { burst(sx, sy, sz, 0xf3e3b8, 2, 1, 0.25, 0.04, 2); g = part('box', T.pc, 0.04, 0.04, 0.45); part('cone', 0x888888, 0.07, 0.12, 0.07, 0, 0, 0.25, g).rotation.x = Math.PI / 2; sp = 13; arc = 0.9; }
   else if (t.type === 'phao') {
     if (lv === 2) { g = new THREE.Group(); part('cyl', 0xdddddd, 0.12, 0.45, 0.12, 0, 0, 0, g).rotation.x = Math.PI / 2; part('cone', 0xd9442b, 0.12, 0.18, 0.12, 0, 0, 0.3, g).rotation.x = Math.PI / 2; sp = 8; arc = 2.2; trail = true; }
     else { g = part('sph', 0x222222, 0.22, 0.22, 0.22); sp = 8; arc = 1.6; }
     flashAt(sx, sy, sz, 0xffcc66, 0.45); for (let k = 0; k < 3; k++) smoke(sx, sy, sz, 0x9a9088, 0.25);
   }
-  else if (t.type === 'sung') { g = part('box', T.pc, 0.05, 0.05, 0.35, 0, 0, 0, null, 0xaa8800); sp = 22; flashAt(sx, sy - 0.15, sz, 0xffe066, 0.25); }
+  else if (t.type === 'sung') { g = part('box', T.pc, 0.05, 0.05, 0.35, 0, 0, 0, null, 0xaa8800); sp = 22; flashAt(sx, sy - 0.15, sz, 0xffe066, 0.25); if (quality === 'cao') burst(t.x + Math.cos(ang) * 0.2, sy - 0.1, t.z - Math.sin(ang) * 0.2, 0xe0b040, 1, 1.4, 0.45, 0.045, 9, 0x443300); }
   else { g = part(lv === 2 ? 'cone' : 'box', [0xcfd8dc, 0xb0bec5, 0x7fe9ff][lv], 0.06, lv === 2 ? 0.35 : 0.3, 0.12, 0, 0, 0, null, lv === 2 ? 0x2288aa : 0); sp = 11; arc = 0.6; spin = true; }
   g.position.set(sx, sy, sz); scene.add(g);
   const d = Math.hypot(tg.x - sx, tg.z - sz);
@@ -1256,7 +1277,7 @@ function setQuality(q) {
 }
 $('bQual').onclick = () => setQuality(quality === 'cao' ? 'thap' : 'cao');
 $('bQual').textContent = 'Nét: ' + (quality === 'cao' ? 'Cao' : 'Thấp');
-$('bView').onclick = () => { topView = !topView; applyDir(); $('bView').textContent = topView ? 'Nhìn chéo' : 'Nhìn từ trên'; clampCam(); };
+$('bView').onclick = () => { topView = !topView; applyDir(); $('bView').textContent = topView ? 'Nhìn chéo' : 'Nhìn từ trên'; fitView(); clampCam(); };
 $('bPause').onclick = () => { S.paused = !S.paused; ui(); };
 $('bAgain').onclick = () => newGame();
 
@@ -1331,7 +1352,7 @@ function showGhost(i) {
   ghost.material.color.setHex(ok ? 0x7bd88f : 0xff5f56);
 }
 // lấy đúng kích thước khung vẽ đang hiển thị (iPhone đổi chiều cao khi thanh địa chỉ ẩn/hiện, có tai thỏ) để hình không bị méo
-function resize() { const r = renderer.domElement.getBoundingClientRect(), w = Math.max(1, Math.round(r.width || innerWidth)), h = Math.max(1, Math.round(r.height || innerHeight)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); const port = w < h; if (resize.port !== port) { resize.port = port; applyDir(); cam.dist = fitDist(); } clampCam(); }
+function resize() { const r = renderer.domElement.getBoundingClientRect(), w = Math.max(1, Math.round(r.width || innerWidth)), h = Math.max(1, Math.round(r.height || innerHeight)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); const port = w < h; if (resize.port !== port) { resize.port = port; applyDir(); fitView(); } else if (!resize.fw || Math.abs(w - resize.fw) / resize.fw > 0.15 || Math.abs(h - resize.fh) / resize.fh > 0.2) fitView(); clampCam(); }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 300));
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
@@ -1345,21 +1366,31 @@ function loop(now) {
   const t = now / 1000;
   for (const e of S.enemies) animEnemy(e, t, dt);
   for (const tw of S.towers) {
-    const A = tw.A; if (tw.kick > 0) tw.kick -= dt;
-    if (tw.pop < 1) { tw.pop = Math.min(1, tw.pop + dt * 3.5); tw.g.scale.setScalar(Math.max(0.01, back(tw.pop))); }
+    const A = tw.A, gd = S.paused || S.over ? 0 : dt * S.speed; if (tw.kick > 0) tw.kick -= dt;
+    tw.fireT = (tw.fireT ?? 9) + gd;
+    if (tw.pop < 1) { tw.pop = Math.min(1, tw.pop + dt * 3.2); const b = Math.max(0.01, back(tw.pop)), sq = Math.sin(tw.pop * Math.PI) * (1 - tw.pop) * 0.5; tw.g.scale.set(b * (1 + sq), b * (1 - sq), b * (1 + sq)); if (tw.pop === 1) { tw.g.scale.setScalar(1); burst(tw.x, 0.66, tw.z, 0xc8b89a, 6, 1.6, 0.4, 0.08, 6); } }
     if (tw.zapT > 0) tw.zapT -= dt;
-    const k = Math.max(0, tw.kick || 0);
-    if (A.spin) { if (tw.lv === 2) A.spin.rotation.z += k > 0 ? 0.6 : 0.02; else { A.spin.userData.z0 ??= A.spin.position.z; A.spin.position.z = A.spin.userData.z0 - k * 0.5; } }
-    if (A.recoil) A.recoil.position.z = -k * (tw.lv === 2 ? 0.6 : 1.4);
+    const kc = kickC(tw.fireT), H = A.head, aimed = tw.aim !== undefined;
+    // xoay mượt về phía quái; rảnh lâu thì đảo nhìn quanh
+    if (aimed && tw.type !== 'xe') { const goal = tw.idle > 1.5 ? tw.aim + Math.sin(t * 0.7 + tw.i) * 0.6 : tw.aim, d = Math.atan2(Math.sin(goal - H.rotation.y), Math.cos(goal - H.rotation.y)); H.rotation.y += d * Math.min(1, gd * (tw.idle > 1.5 ? 1.5 : 14)); }
+    // nén - nảy cả cụm vũ khí khi bắn
+    const sq = kc * (tw.type === 'phao' ? 0.12 : 0.07); H.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+    if (A.spin) { if (tw.lv === 2) { tw.spinV = (tw.spinV || 0) * Math.exp(-gd * 1.8); A.spin.rotation.z += (tw.spinV + 0.6) * gd; } else { A.spin.userData.z0 ??= A.spin.position.z; A.spin.position.z = A.spin.userData.z0 - kc * 0.07; } }
+    if (A.recoil) { const rc = A.recoil; rc.userData.rx0 ??= rc.rotation.x; rc.position.z = -kc * (tw.lv === 2 ? 0.08 : 0.17); rc.rotation.x = rc.userData.rx0 - kc * (tw.type === 'phao' ? 0.18 : 0.1); }
     if (A.radar) A.radar.rotation.y += dt * 2.5;
     if (A.blink) A.blink.visible = Math.sin(t * 5 + tw.i) > 0;
-    if (A.missiles) for (const m of A.missiles) { m.userData.r -= dt; m.visible = m.userData.r <= 0; }
-    if (A.arm) A.arm.rotation.x = k > 0 ? -2 + k * 10 : Math.sin(t * 2) * 0.1;
-    if (A.orb) A.orb.scale.setScalar(A.orb.userData.s0 * (1 + Math.sin(t * 6) * 0.1 + Math.max(0, tw.zapT || 0) * 4));
-    if (A.halo) A.halo.rotation.y += dt * (tw.type === 'dien' ? 0.5 : 1.5);
-    if (A.flag) A.flag.rotation.y = Math.sin(t * 3 + tw.i) * 0.3;
-    if (A.orb && Math.random() < dt * 3) burst(tw.x, 0.62 + [0.5, 0.65, 0.8][tw.lv] + A.zapY, tw.z, 0xbff6ff, 1, 1, 0.2, 0.05, 0, 0x55ccee);
-    if (!A.spin && !A.recoil && !A.arm && !A.car && !A.orb) A.head.position.y = [0.5, 0.65, 0.8][tw.lv] + Math.sin(t * 2 + tw.i) * 0.02;
+    // nạp đạn: viên mới bật ra dần thay vì hiện đột ngột
+    if (A.missiles) for (const m of A.missiles) { m.userData.r -= gd; m.userData.s0 ??= m.scale.clone(); const r = m.userData.r; m.visible = r < 0.25; if (m.visible) m.scale.copy(m.userData.s0).multiplyScalar(r > 0 ? Math.max(0.01, back(1 - r / 0.25)) : 1); }
+    if (A.arm) {
+      // yêu tinh: vung tay ra sau lấy đà khi sắp ném, ném mạnh ra trước, rồi thu tay về
+      const s2 = tw.fireT, wind = tw.idle === 0 && tw.cd < 0.3 && s2 > 0.5 ? 1 - Math.max(0, tw.cd) / 0.3 : 0;
+      A.arm.rotation.x = s2 < 0.12 ? 2.4 - 3.7 * easeO(s2 / 0.12) : s2 < 0.5 ? -1.3 * (1 - easeIO((s2 - 0.12) / 0.38)) : wind > 0 ? 2.4 * easeIO(wind) : Math.sin(t * 2 + tw.i) * 0.1;
+    }
+    if (A.orb) { const ch = tw.idle === 0 && tw.cd > 0 ? Math.max(0, 1 - tw.cd * TOWERS.dien.rate[tw.lv]) : 0; A.orb.scale.setScalar(A.orb.userData.s0 * (1 + Math.sin(t * 6) * 0.1 + ch * ch * 0.35 + Math.max(0, tw.zapT || 0) * 4)); if (A.halo) A.halo.rotation.y += dt * (0.5 + ch * ch * 4 + kc * 6); }
+    else if (A.halo) A.halo.rotation.y += dt * 1.5;
+    if (A.flag) A.flag.rotation.y = Math.sin(t * 3 + tw.i) * 0.3 + Math.sin(t * 7.3 + tw.i) * 0.08;
+    if (A.orb && Math.random() < dt * 3) burst(tw.x, 0.62 + pedH(tw.type, tw.lv) + A.zapY, tw.z, 0xbff6ff, 1, 1, 0.2, 0.05, 0, 0x55ccee);
+    if (!A.spin && !A.recoil && !A.arm && !A.car && !A.orb) A.head.position.y = pedH(tw.type, tw.lv) + Math.sin(t * 2 + tw.i) * 0.02;
     if (A.car && A.car.visible) A.car.position.y = A.car.userData.y0 + Math.abs(Math.sin(t * 3 + tw.i)) * 0.02;
   }
   for (const f of fx) { f.t += dt; f.upd(Math.min(1, f.t / f.life), dt); if (f.t >= f.life) { if (f.fin) f.fin(); if (f.m) { scene.remove(f.m); if (!f.keep && f.m.geometry) f.m.geometry.dispose(); } f.done = true; } }
