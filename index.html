@@ -175,8 +175,8 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 // chất lượng: Cao = vẽ 2-2,5x + bóng 4096; Thấp = vẽ 1x + bóng 1024 (đỡ giật máy yếu). Nhớ lựa chọn nếu trình duyệt cho phép.
 // điện thoại/máy bảng (màn cảm ứng) mặc định chất lượng Thấp cho mượt
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-let quality = TOUCH ? 'thap' : 'cao'; try { quality = localStorage.getItem('td_q') || quality; } catch (e) { }
-const prFor = q => q === 'cao' ? Math.min(Math.max(devicePixelRatio, 2), 2.5) : Math.min(devicePixelRatio, 1.5);
+let quality = 'cao'; try { quality = localStorage.getItem('td_q2') || quality; } catch (e) { }
+const prFor = q => q === 'cao' ? Math.min(Math.max(devicePixelRatio, 2), 3) : Math.min(devicePixelRatio, 2);
 renderer.setPixelRatio(prFor(quality));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
@@ -198,10 +198,10 @@ function placeCam() {
 }
 scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x4f7a2a, 1.25));
 const sun = new THREE.DirectionalLight(0xfff0d0, 1.7); sun.position.set(-10, 22, 9); scene.add(sun);
-sun.castShadow = true; sun.shadow.mapSize.set(quality === 'cao' ? 4096 : 1024, quality === 'cao' ? 4096 : 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
-Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
+sun.castShadow = true; sun.shadow.mapSize.set(quality === 'cao' ? 4096 : 2048, quality === 'cao' ? 4096 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -COLS / 2 - 4, right: COLS / 2 + 4, top: ROWS / 2 + 4, bottom: -ROWS / 2 - 4, near: 1, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
 
-const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 12), cone: new THREE.ConeGeometry(0.5, 1, 10), sph: new THREE.SphereGeometry(0.5, 12, 8), ico: new THREE.IcosahedronGeometry(0.5, 0), tor: new THREE.TorusGeometry(0.5, 0.07, 6, 18), plane: new THREE.PlaneGeometry(1, 1), cylT: new THREE.CylinderGeometry(0.36, 0.5, 1, 14), cyl8: new THREE.CylinderGeometry(0.5, 0.5, 1, 8), torW: new THREE.TorusGeometry(0.5, 0.13, 6, 18), dish: new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), arc: new THREE.TorusGeometry(0.5, 0.035, 6, 20, Math.PI) };
+const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24), cone: new THREE.ConeGeometry(0.5, 1, 20), sph: new THREE.SphereGeometry(0.5, 24, 16), ico: new THREE.IcosahedronGeometry(0.5, 0), tor: new THREE.TorusGeometry(0.5, 0.07, 8, 32), plane: new THREE.PlaneGeometry(1, 1), cylT: new THREE.CylinderGeometry(0.36, 0.5, 1, 24), cyl8: new THREE.CylinderGeometry(0.5, 0.5, 1, 8), torW: new THREE.TorusGeometry(0.5, 0.13, 10, 32), dish: new THREE.SphereGeometry(0.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), arc: new THREE.TorusGeometry(0.5, 0.035, 8, 32, Math.PI) };
 const MC = {};
 const TOON = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const M = (c, e = 0) => MC[c + '_' + e] || (MC[c + '_' + e] = new THREE.MeshToonMaterial({ color: c, emissive: e, gradientMap: TOON }));
@@ -1249,9 +1249,9 @@ $('bSell').onclick = () => {
 $('bWave').onclick = () => startWave();
 $('bSpeed').onclick = () => { S.speed = S.speed === 3 ? 1 : S.speed + 1; ui(); };
 function setQuality(q) {
-  quality = q; try { localStorage.setItem('td_q', q); } catch (e) { }
+  quality = q; try { localStorage.setItem('td_q2', q); } catch (e) { }
   renderer.setPixelRatio(prFor(q));
-  const m = q === 'cao' ? 4096 : 1024; sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  const m = q === 'cao' ? 4096 : 2048; sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   $('bQual').textContent = 'Nét: ' + (q === 'cao' ? 'Cao' : 'Thấp'); resize();
 }
 $('bQual').onclick = () => setQuality(quality === 'cao' ? 'thap' : 'cao');
