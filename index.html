@@ -130,7 +130,21 @@ const ENEMIES = {
   slime:  { names: ['Slime', 'Slime to', 'Slime vua'], hp: 140, speed: 0.8, armor: 0.9, reward: 15 },      // dẻo, giảm 10% sát thương
   bo:     { names: ['Bọ giáp', 'Bọ giáp sắt', 'Bọ giáp vàng'], hp: 200, speed: 0.6, armor: 0.6, reward: 25 }, // vỏ cứng, giảm 40% sát thương
   xuong:  { names: ['Bộ xương', 'Xương chiến binh', 'Vua xương'], hp: 90, speed: 1.1, armor: 1, reward: 9 },  // cân bằng
+  // 15/12: thêm 10 dòng quái có đặc tính riêng (chỉ số đề xuất, cân bằng sau khi chơi thử)
+  doi:    { names: ['Dơi', 'Dơi lớn', 'Dơi ma cà rồng'], hp: 40, speed: 1.3, armor: 1, reward: 6 },        // bay thẳng tới căn cứ, không bị tường chặn
+  phap:   { names: ['Pháp sư', 'Pháp sư lớn', 'Đại pháp sư'], hp: 80, speed: 0.8, armor: 1, reward: 15 },    // hồi máu quái gần
+  trung:  { names: ['Trứng quái', 'Trứng lớn', 'Ổ trứng chúa'], hp: 120, speed: 0.7, armor: 1, reward: 12 },  // chết nở ra nhện
+  ma:     { names: ['Bóng ma', 'Ma lớn', 'Ma vương'], hp: 70, speed: 1.2, armor: 1, reward: 10 },             // tàng hình định kỳ
+  heo:    { names: ['Heo rừng', 'Heo lòi', 'Heo chiến'], hp: 110, speed: 1.0, armor: 1, reward: 11 },         // máu dưới 50% chạy x2
+  rua:    { names: ['Rùa', 'Rùa đá', 'Rùa ngọc'], hp: 160, speed: 0.5, armor: 1, reward: 20 },                // rụt mai giảm sát thương
+  ech:    { names: ['Ếch', 'Cóc', 'Ếch chúa'], hp: 60, speed: 1.4, armor: 1, reward: 7 },                     // nhảy cóc 1 ô
+  robot:  { names: ['Robot', 'Robot chiến', 'Robot khổng lồ'], hp: 220, speed: 0.6, armor: 0.5, reward: 28 }, // giáp thép, sợ điện
+  chuot:  { names: ['Chuột', 'Chuột cống', 'Chuột chúa'], hp: 25, speed: 2.0, armor: 1, reward: 3 },          // ra theo đàn
+  ran:    { names: ['Rắn', 'Rắn hổ mang', 'Mãng xà'], hp: 90, speed: 1.1, armor: 1, reward: 9 },              // giảm sát thương nổ
 };
+// đặc tính quái mới (thời gian tính bằng giây, khoảng cách bằng ô)
+const SK = { healEvery: 3, healPct: 0.1, healR: 1.5, hatchN: 3, ghostCycle: 5.5, ghostHide: 1.5, rageHp: 0.5, rageMul: 2,
+  shellCycle: 7, shellT: 2, shellDmg: 0.3, jumpEvery: 3, jumpT: 0.35, robotZap: 2, swarm: 4, snakeBoom: 0.5 };
 const TOWERS = {
   cung: { icon: '🏹', names: ['Cung thủ', 'Nỏ', 'Cung lớn'], cost: 50, dmg: [12, 20, 34], rate: [1.2, 1.4, 1.6], range: [3.5, 3.9, 4.6], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x9c6b3c, pc: 0xe8d8b0 },
   phao: { icon: '💣', names: ['Pháo đại bác', 'Pháo phòng không', 'Tên lửa'], cost: 80, dmg: [28, 45, 80], rate: [0.5, 0.6, 0.7], range: [2.8, 3.2, 3.9], splash: [1.2, 1.4, 1.8], chain: [1, 1, 1], kind: 'shot', color: 0x4a5560, pc: 0x222222 },
@@ -197,7 +211,7 @@ function fitView() {
   const r = renderer.domElement.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight;
   const tp = document.getElementById('top'), br = document.getElementById('bar');
   const T = Math.min(H * 0.32, tp ? tp.getBoundingClientRect().bottom - r.top : 0) + 4, B = H - Math.min(H * 0.3, br ? r.bottom - br.getBoundingClientRect().top : 0) - 4, L = 4, Rr = W - 4;
-  const pts = []; for (const x of [-COLS / 2 - 0.9, COLS / 2 + 0.9]) for (const z of [-ROWS / 2 - 0.35, ROWS / 2 + 0.35]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
+  const pts = []; for (const x of [-COLS / 2 - 0.7, COLS / 2 + 0.7]) for (const z of [-ROWS / 2 - 0.35, ROWS / 2 + 0.35]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
   const ground = (px, py) => { _f2.set(px / W * 2 - 1, -py / H * 2 + 1); _fr.setFromCamera(_f2, camera); return _fr.ray.intersectPlane(_fp, new THREE.Vector3()) || new THREE.Vector3(); };
   cam.tx = 0; cam.tz = 0; cam.dist = 16;
   for (let it = 0; it < 14; it++) {
@@ -332,18 +346,18 @@ function instanced(geo, color, list, fn) {
   list.forEach((it, i) => { const [p, r, s] = fn(it); dm.compose(dv.set(...p), dq.setFromEuler(e.set(0, r, 0)), ds.set(...s)); m.setMatrixAt(i, dm); });
   scene.add(m); return m;
 }
-const roundT = scatter(150, 2.2, clearZone).map(([x, z]) => [x, z, rnd(1.4, 2.4)]);
+const roundT = scatter(190, 1.6, clearZone).map(([x, z]) => [x, z, rnd(0.8, 1.4)]);
 instanced('cyl', 0x7a4a26, roundT, ([x, z, s]) => [[x, s * 0.45, z], 0, [0.28 * s * 0.6, s * 0.9, 0.28 * s * 0.6]]);
 instanced('ico', 0x4f9e2c, roundT, ([x, z, s]) => [[x, s * 1.15, z], rnd(0, 3), [s * 1.1, s * 0.95, s * 1.1]]);
 instanced('ico', 0x6cc23c, roundT, ([x, z, s]) => [[x + s * 0.25, s * 1.4, z + s * 0.2], rnd(0, 3), [s * 0.6, s * 0.5, s * 0.6]]);
-const pines = scatter(90, 2.2, clearZone).map(([x, z]) => [x, z, rnd(1.6, 2.8)]);
+const pines = scatter(120, 1.6, clearZone).map(([x, z]) => [x, z, rnd(0.9, 1.6)]);
 instanced('cyl', 0x6b4423, pines, ([x, z, s]) => [[x, s * 0.25, z], 0, [0.2 * s * 0.5, s * 0.5, 0.2 * s * 0.5]]);
 instanced('cone', 0x2f7d3a, pines, ([x, z, s]) => [[x, s * 0.85, z], rnd(0, 3), [s * 0.9, s * 1.0, s * 0.9]]);
 instanced('cone', 0x3f9a47, pines, ([x, z, s]) => [[x, s * 1.4, z], rnd(0, 3), [s * 0.6, s * 0.75, s * 0.6]]);
 const bushes = scatter(120, 0.8, clearZone);
-instanced('ico', 0x58a832, bushes, ([x, z]) => [[x, 0.25, z], rnd(0, 3), [rnd(0.6, 1.1), rnd(0.45, 0.7), rnd(0.6, 1.1)]]);
+instanced('ico', 0x58a832, bushes, ([x, z]) => [[x, 0.16, z], rnd(0, 3), [rnd(0.35, 0.65), rnd(0.28, 0.45), rnd(0.35, 0.65)]]);
 const rocks = scatter(70, 0.8, clearZone);
-instanced('ico', 0x9a9a92, rocks, ([x, z]) => [[x, 0.15, z], rnd(0, 3), [rnd(0.5, 1.2), rnd(0.35, 0.7), rnd(0.5, 1.1)]]);
+instanced('ico', 0x9a9a92, rocks, ([x, z]) => [[x, 0.1, z], rnd(0, 3), [rnd(0.3, 0.7), rnd(0.22, 0.42), rnd(0.3, 0.65)]]);
 // cỏ lau và hoa trên sân (chỉ trang trí, không chặn đường)
 const tufts = Array.from({ length: 70 }, () => [rnd(-COLS / 2 + 0.3, COLS / 2 - 0.3), rnd(-ROWS / 2 + 0.3, ROWS / 2 - 0.3)]);
 instanced('cone', 0x4d9a28, tufts, ([x, z]) => [[x, 0.08, z], rnd(0, 3), [0.12, 0.18, 0.12]]);
@@ -367,18 +381,18 @@ const bridge = new THREE.Group(); bridge.position.set(-COLS / 2 - 4, 0, -ROWS / 
 for (let k = 0; k < 9; k++) part('box', 0xa0703c, 1.8, 0.1, 0.38, 0, 0.18 + Math.sin(k / 8 * Math.PI) * 0.25, -1.8 + k * 0.45, bridge);
 for (const x of [-0.85, 0.85]) part('box', 0x7a4a26, 0.08, 0.08, 4, x, 0.65, 0, bridge);
 // lối vào: cổng gỗ có đuốc
-const gate = new THREE.Group(); gate.position.set(-COLS / 2 - 0.8, 0, 0); gate.scale.setScalar(0.62); scene.add(gate);
+const gate = new THREE.Group(); gate.position.set(-COLS / 2 - 0.65, 0, 0); gate.scale.setScalar(0.5); scene.add(gate);
 for (const z of [-1.6, 1.6]) { part('cyl', 0x7a4a26, 0.35, 2.6, 0.35, 0, 1.3, z, gate); part('cone', 0x6b3a1a, 0.5, 0.6, 0.5, 0, 2.9, z, gate); part('sph', 0xffa020, 0.3, 0.4, 0.3, 0, 2.4, z, gate, 0xff6a00); }
 part('box', 0x8b5a2b, 0.3, 0.35, 3.6, 0, 2.4, 0, gate); part('box', 0xc0392b, 0.05, 0.9, 1.4, 0.18, 1.85, 0, gate);
-for (let k = 0; k < 5; k++) part('box', 0x6b6f5a, rnd(0.8, 1.3), rnd(0.8, 1.6), rnd(0.8, 1.3), -COLS / 2 - rnd(1.5, 4), 0.4, (k < 3 ? -1 : 1) * rnd(3.4, 4.5), scene).rotation.y = rnd(0, 3);
+for (let k = 0; k < 5; k++) part('box', 0x6b6f5a, rnd(0.5, 0.8), rnd(0.5, 0.9), rnd(0.5, 0.8), -COLS / 2 - rnd(1.5, 4), 0.25, (k < 3 ? -1 : 1) * rnd(3.4, 4.5), scene).rotation.y = rnd(0, 3);
 // căn cứ: thành đá + làng nhà tranh
-const baseG = new THREE.Group(); const BS = 0.62; baseG.position.set(COLS / 2 + 1.25, 0, 0); baseG.scale.setScalar(BS); scene.add(baseG);
+const baseG = new THREE.Group(); const BS = 0.48; baseG.position.set(COLS / 2 + 1.0, 0, 0); baseG.scale.setScalar(BS); scene.add(baseG);
 part('box', 0xb8b0a0, 2.6, 2.2, 5.2, 0, 1.1, 0, baseG); part('box', 0x6a4a2a, 0.1, 1.4, 1.6, -1.31, 0.7, 0, baseG);
 for (let k = 0; k < 6; k++) part('box', 0xb8b0a0, 0.4, 0.4, 0.5, -1.1, 2.4, -2.2 + k * 0.88, baseG);
 for (const z of [-2.5, 2.5]) { part('cyl8', 0xa89f8e, 1.4, 3.6, 1.4, 0, 1.8, z, baseG); part('cone', 0x2f6fd0, 1.8, 1.5, 1.8, 0, 4.35, z, baseG); }
 part('cyl', 0x3b2a1a, 0.08, 2.4, 0.08, 0, 3.4, 0, baseG); const flag = part('box', 0x2f6fd0, 0.05, 0.6, 1, 0, 4.2, 0.5, baseG);
 function hut(x, z, r) {
-  const h = new THREE.Group(); h.position.set(x, 0, z); h.rotation.y = r; scene.add(h);
+  const h = new THREE.Group(); h.position.set(x, 0, z); h.rotation.y = r; h.scale.setScalar(0.6); scene.add(h);
   part('box', 0xe8d8b0, 1.6, 1, 1.4, 0, 0.5, 0, h); part('box', 0x7a4a26, 0.35, 0.6, 0.05, 0, 0.3, 0.71, h);
   part('box', 0x7a4a26, 0.3, 0.3, 0.05, 0.5, 0.6, 0.71, h);
   const roof = part('cone', 0xe6b93a, 2.4, 1.1, 2.1, 0, 1.5, 0, h); roof.rotation.y = Math.PI / 4;
@@ -389,9 +403,9 @@ inkMerge(baseG, { flag }, 1.03); inkMerge(gate, null, 1.04);
 // gộp các khối cảnh tĩnh đặt thẳng vào scene (đồi, viền đá...) thành 1 lưới, không thêm viền
 { const deco = new THREE.Group(), mv = scene.children.filter(o => o.isMesh && o.material.isMeshToonMaterial && o.material.emissive.getHex() === 0 && !o.material.transparent && !o.isInstancedMesh && !o.children.length);
   for (const o of mv) { scene.remove(o); deco.add(o); } scene.add(deco); inkMerge(deco, null, 1.0); deco.traverse(o => { if (o.userData.merged && o.material === LINE) o.visible = false; }); }
-for (const [x, z, r] of [[COLS / 2 + 6, -6, 0.3], [COLS / 2 + 8.5, -2.8, -0.4], [COLS / 2 + 6.5, 5.5, 2.6], [COLS / 2 + 9.5, 3, 3.4], [COLS / 2 + 12, -0.5, 1.6], [-COLS / 2 - 7, 7, 0.8], [-COLS / 2 - 8, -7.5, 2.2]]) hut(x, z, r);
-for (let k = 0; k < 12; k++) part('box', 0x8b5a2b, 0.08, 0.5, 0.08, COLS / 2 + 4 + k * 0.6, 0.25, 8.5, scene);
-part('box', 0x8b5a2b, 7, 0.06, 0.06, COLS / 2 + 7.3, 0.4, 8.5, scene);
+for (const [x, z, r] of [[COLS / 2 + 4, -4, 0.3], [COLS / 2 + 5.5, -2, -0.4], [COLS / 2 + 4.2, 4, 2.6], [COLS / 2 + 6.2, 2.2, 3.4], [COLS / 2 + 7.5, -0.3, 1.6], [-COLS / 2 - 5, 5, 0.8], [-COLS / 2 - 5.5, -5, 2.2]]) hut(x, z, r);
+for (let k = 0; k < 12; k++) part('box', 0x8b5a2b, 0.06, 0.32, 0.06, COLS / 2 + 3 + k * 0.4, 0.16, 5.5, scene);
+part('box', 0x8b5a2b, 4.6, 0.05, 0.05, COLS / 2 + 5.2, 0.26, 5.5, scene);
 
 // Ô hiển thị khi rê chuột / đường đi
 const ghost = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ color: 0x7bd88f, transparent: true, opacity: 0.4 }));
@@ -521,6 +535,145 @@ function enemyModel(type, tier, boss) {
     for (const l of [A.l1, A.l2]) { B('cyl', bone, 0.06, 0.5, 0.06, 0, -0.26, 0, l); B('sph', bone, 0.1, 0.06, 0.16, 0, -0.52, 0.04, l); }
     if (tier >= 1) { B('dish', 0x6b7178, 0.46, 0.22, 0.46, 0, 0.84, 0.02, torso); B('cyl', 0x8a5a2b, 0.36, 0.04, 0.36, -0.06, -0.3, 0.1, A.a1).rotation.z = Math.PI / 2; }
     if (tier === 2) { B('box', 0x5a2a8a, 0.4, 0.5, 0.04, 0, 0.2, -0.14, torso).rotation.x = 0.15; B('cyl', 0xffcc33, 0.3, 0.08, 0.3, 0, 0.98, 0.02, torso, 0x553300); for (let k = 0; k < 5; k++) B('cone', 0xffcc33, 0.05, 0.12, 0.05, Math.cos(k * 1.26) * 0.13, 1.06, 0.02 + Math.sin(k * 1.26) * 0.13, torso, 0x553300); }
+  } else if (type === 'doi') {
+    // Dơi: bay cao, 2 cánh vỗ, tai nhọn, răng nanh; cấp 3 ma cà rồng cánh đỏ, áo choàng
+    const col = [0x6a4a8a, 0x3a2a5a, 0x2a1a2a][tier], mem = [0x9a7ab0, 0x6a4a8a, 0xb0203a][tier];
+    A.fly = limb(0, 0.95, 0);
+    B('sph', col, 0.5, 0.52, 0.46, 0, 0, 0, A.fly); B('sph', mem, 0.3, 0.3, 0.12, 0, -0.06, 0.18, A.fly);
+    for (const x of [-0.13, 0.13]) { const ea = B('cone', col, 0.14, 0.3, 0.1, x, 0.3, 0, A.fly); ea.rotation.z = -x * 2.5; B('cone', mem, 0.07, 0.18, 0.05, x, 0.28, 0.03, A.fly).rotation.z = -x * 2.5; }
+    eye(-0.09, 0.07, 0.2, 0.85, A.fly); eye(0.09, 0.07, 0.2, 0.85, A.fly);
+    for (const x of [-0.05, 0.05]) B('cone', 0xffffff, 0.04, 0.08, 0.03, x, -0.08, 0.22, A.fly).rotation.x = Math.PI;
+    A.w1 = limb(-0.2, 0.05, 0, A.fly); A.w2 = limb(0.2, 0.05, 0, A.fly);
+    for (const [w, s] of [[A.w1, -1], [A.w2, 1]]) {
+      for (let k = 0; k < 3; k++) { const f = B('box', mem, 0.36 - k * 0.06, 0.02, 0.3 - k * 0.05, s * (0.2 + k * 0.2), -k * 0.06, -0.02 - k * 0.04, w); f.rotation.y = s * k * 0.2; }
+      B('box', col, 0.62, 0.05, 0.05, s * 0.32, 0.02, 0.1, w);
+    }
+    if (tier >= 1) for (const x of [-0.08, 0.08]) B('cone', col, 0.06, 0.14, 0.06, x, -0.28, 0, A.fly).rotation.x = Math.PI;
+    if (tier === 2) { B('box', 0x1a0a10, 0.42, 0.04, 0.3, 0, -0.05, -0.2, A.fly).rotation.x = 1.2; B('tor', 0xffcc33, 0.2, 0.2, 0.2, 0, -0.18, 0.12, A.fly, 0x553300).rotation.x = 1.3; }
+  } else if (type === 'phap') {
+    // Pháp sư: áo choàng hình nón, mũ chóp, râu, gậy phép có ngọc sáng (hồi máu quái gần)
+    const robe = [0x3f6fd0, 0x7a3fd0, 0x22223a][tier], orb = [0x7bff9a, 0x7fe9ff, 0xff4ad0][tier], skin = 0xf0c8a0;
+    B('cone', robe, 0.7, 0.95, 0.7, 0, 0.5, 0); B('cyl', 0x8a5a2b, 0.42, 0.06, 0.42, 0, 0.55, 0);
+    if (tier === 2) B('tor', 0xffcc33, 0.66, 0.66, 0.2, 0, 0.06, 0, null, 0x553300).rotation.x = Math.PI / 2;
+    A.hd = limb(0, 1.02, 0);
+    B('sph', skin, 0.4, 0.4, 0.38, 0, 0, 0, A.hd); eye(-0.08, 0.03, 0.17, 0.8, A.hd); eye(0.08, 0.03, 0.17, 0.8, A.hd);
+    B('cone', 0xf2f2f2, 0.3, [0.3, 0.42, 0.55][tier], 0.16, 0, -0.2 - tier * 0.05, 0.13, A.hd).rotation.x = Math.PI;
+    B('cyl', robe, 0.58, 0.05, 0.58, 0, 0.16, 0, A.hd); const hat = B('cone', robe, 0.4, 0.62, 0.4, 0, 0.48, -0.04, A.hd); hat.rotation.x = -0.25;
+    B('cyl', tier === 2 ? 0xffcc33 : 0xe8d050, 0.42, 0.06, 0.42, 0, 0.22, 0, A.hd, 0x332200);
+    A.a1 = limb(-0.24, 0.8, 0); A.a2 = limb(0.24, 0.8, 0);
+    for (const a of [A.a1, A.a2]) { B('cyl', robe, 0.13, 0.36, 0.13, 0, -0.16, 0.04, a); B('sph', skin, 0.1, 0.1, 0.1, 0, -0.34, 0.06, a); }
+    B('cyl', 0x6b4423, 0.05, 1.2, 0.05, 0.02, -0.15, 0.08, A.a2);
+    B('sph', orb, 0.22, 0.22, 0.22, 0.02, 0.5, 0.08, A.a2, orb & 0x3f3f3f);
+    if (tier >= 1) for (let k = 0; k < 3; k++) B('cone', 0xd9a441, 0.04, 0.12, 0.04, 0.02 + Math.cos(k * 2.1) * 0.1, 0.48, 0.08 + Math.sin(k * 2.1) * 0.1, A.a2, 0x332200);
+    A.l1 = limb(-0.1, 0.12, 0); A.l2 = limb(0.1, 0.12, 0);
+    for (const l of [A.l1, A.l2]) B('sph', 0x3a2a1a, 0.14, 0.08, 0.22, 0, -0.08, 0.1, l);
+  } else if (type === 'trung') {
+    // Trứng quái: quả trứng lốm đốm có chân, vỏ nứt; cấp 3 là ổ 3 trứng phát sáng (chết nở ra nhện)
+    const shell = [0xf0e6c8, 0xd8e8a0, 0xe0c0f0][tier], spot = [0x8a6a4a, 0x4a8a3a, 0x8a3ad0][tier];
+    A.l1 = limb(-0.15, 0.25, 0); A.l2 = limb(0.15, 0.25, 0);
+    for (const l of [A.l1, A.l2]) { B('cyl', 0x6b4a2a, 0.08, 0.25, 0.08, 0, -0.12, 0, l); B('sph', 0x6b4a2a, 0.16, 0.08, 0.2, 0, -0.24, 0.04, l); }
+    const egg = (x, z, s, par) => { const e2 = limb(x, 0.25 + 0.45 * s, z, par); B('sph', shell, 0.62 * s, 0.85 * s, 0.62 * s, 0, 0, 0, e2, tier === 2 ? 0x221133 : 0);
+      for (const [a, b] of [[0.6, 0.2], [2.2, -0.1], [3.8, 0.25], [5.1, -0.2], [1.4, 0.35]]) B('sph', spot, 0.12 * s, 0.1 * s, 0.05 * s, Math.sin(a) * 0.3 * s, b * s, Math.cos(a) * 0.3 * s, e2).lookAt(0, 0, 0);
+      return e2; };
+    if (tier < 2) { const es = tier ? 1.15 : 1; A.squash = limb(0, 0, 0); const m = egg(0, 0, es, A.squash); eye(-0.09, 0.05, 0.27 * es, 0.9, m); eye(0.09, 0.05, 0.27 * es, 0.9, m);
+      for (let k = 0; k < 3; k++) B('box', 0x2a1a10, 0.12, 0.02, 0.02, -0.05 + k * 0.06, 0.28 - k * 0.05, 0.22 * es, m).rotation.z = k % 2 ? 0.7 : -0.7; }
+    else { A.squash = limb(0, 0, 0); B('tor', 0x8a6a3a, 0.8, 0.8, 0.8, 0, 0.3, 0, A.squash).rotation.x = Math.PI / 2;
+      const m = egg(0, 0.05, 1, A.squash); egg(-0.24, -0.15, 0.7, A.squash); egg(0.24, -0.15, 0.7, A.squash);
+      eye(-0.09, 0.05, 0.28, 0.9, m); eye(0.09, 0.05, 0.28, 0.9, m); }
+  } else if (type === 'ma') {
+    // Bóng ma: tấm vải trong mờ lơ lửng, vạt dưới lượn sóng (định kỳ tàng hình); cấp 3 đeo xích + vương miện
+    const col = [0xeef6ff, 0xbfe6ff, 0xa88bff][tier];
+    A.fly = limb(0, 0.55, 0);
+    const mt = c => { const m = B('sph', c, 1, 1, 1, 0, 0, 0, A.fly); m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.82; return m; };
+    const hd = mt(col); hd.scale.set(0.62, 0.62, 0.6); hd.position.y = 0.42;
+    const sk = mt(col); sk.geometry = G.cylT; sk.scale.set(0.82, 0.5, 0.82); sk.position.y = 0.1;
+    for (let k = 0; k < 6; k++) { const c2 = mt(col); c2.geometry = G.cone; c2.scale.set(0.22, 0.24, 0.22); c2.position.set(Math.sin(k * 1.05) * 0.32, -0.22, Math.cos(k * 1.05) * 0.32); c2.rotation.x = Math.PI; }
+    for (const x of [-0.11, 0.11]) { B('sph', 0x1a1a2a, 0.13, 0.17, 0.05, x, 0.48, 0.28, A.fly); B('sph', tier === 2 ? 0xff2a1a : 0xffffff, 0.04, 0.04, 0.02, x + 0.02, 0.52, 0.305, A.fly, tier === 2 ? 0xaa1100 : 0x333333); }
+    B('sph', 0x1a1a2a, 0.14, 0.12, 0.04, 0, 0.32, 0.29, A.fly);
+    A.a1 = limb(-0.3, 0.3, 0.05, A.fly); A.a2 = limb(0.3, 0.3, 0.05, A.fly);
+    for (const a of [A.a1, A.a2]) { const ar = mt(col); a.add(ar); ar.scale.set(0.14, 0.14, 0.32); ar.position.z = 0.14; }
+    if (tier >= 1) for (let k = 0; k < 4; k++) B('tor', 0x7a7f86, 0.1, 0.1, 0.25, -0.3 + k * 0.08, -0.05 - k * 0.04, 0.3, A.fly).rotation.y = k % 2 * 1.57;
+    if (tier === 2) { B('cyl', 0xffcc33, 0.26, 0.08, 0.26, 0, 0.76, 0, A.fly, 0x553300); for (let k = 0; k < 5; k++) B('cone', 0xffcc33, 0.05, 0.12, 0.05, Math.cos(k * 1.26) * 0.11, 0.84, Math.sin(k * 1.26) * 0.11, A.fly, 0x553300); }
+  } else if (type === 'heo') {
+    // Heo rừng: thân tròn, mõm hồng, nanh trắng, bờm dựng; cấp 2 có giáp da, cấp 3 giáp sắt + mũ sừng
+    const col = [0xa8754e, 0x7a5238, 0x5a4038][tier], s = [1, 1.1, 1.2][tier];
+    const torso = limb(0, 0.5, 0);
+    B('sph', col, 0.62 * s, 0.56 * s, 0.86 * s, 0, 0, -0.05, torso);
+    for (let k = 0; k < 5; k++) B('cone', 0x3a2418, 0.07, 0.2, 0.07, 0, 0.27 * s, 0.25 - k * 0.12, torso).rotation.x = -0.4;
+    A.hd = limb(0, 0.05, 0.38 * s, torso);
+    B('sph', col, 0.46, 0.42, 0.42, 0, 0, 0.05, A.hd); B('cyl', 0xf0a0a0, 0.2, 0.12, 0.2, 0, -0.05, 0.28, A.hd).rotation.x = Math.PI / 2;
+    for (const x of [-0.04, 0.04]) B('sph', 0x5a2a2a, 0.04, 0.05, 0.02, x, -0.05, 0.34, A.hd);
+    for (const x of [-0.12, 0.12]) { const t2 = B('cone', 0xfff8e0, 0.05, 0.2, 0.05, x, -0.08, 0.26, A.hd); t2.rotation.z = x > 0 ? -0.4 : 0.4; B('cone', col, 0.12, 0.18, 0.06, x * 1.3, 0.2, 0, A.hd).rotation.z = -x * 4; }
+    eye(-0.1, 0.08, 0.2, 0.8, A.hd); eye(0.1, 0.08, 0.2, 0.8, A.hd);
+    A.l1 = limb(0, 0.32, 0); A.l2 = limb(0, 0.32, 0);
+    for (const [x, z, L] of [[-0.2, 0.25, A.l1], [0.2, -0.3, A.l1], [0.2, 0.25, A.l2], [-0.2, -0.3, A.l2]]) { B('cyl', col - 0x101010, 0.13, 0.3, 0.13, x * s, -0.14, z * s, L); B('box', 0x2a2020, 0.13, 0.06, 0.14, x * s, -0.3, z * s + 0.02, L); }
+    A.tail = limb(0, 0.1, -0.45 * s, torso); B('tor', col, 0.1, 0.1, 0.3, 0, 0, -0.05, A.tail);
+    if (tier >= 1) B('dish', tier === 2 ? 0x8a9098 : 0x6a3a1a, 0.6 * s, 0.25, 0.6 * s, 0, 0.1 * s, -0.05, torso);
+    if (tier === 2) { B('dish', 0x8a9098, 0.42, 0.22, 0.42, 0, 0.14, 0.04, A.hd); for (const x of [-0.2, 0.2]) B('cone', 0xf0e6d0, 0.07, 0.24, 0.07, x, 0.28, 0.02, A.hd).rotation.z = -x * 3; }
+  } else if (type === 'rua') {
+    // Rùa: mai vòm có vảy lục giác, đầu thò ra, 4 chân; cấp 2 mai đá có gai, cấp 3 mai ngọc phát sáng
+    const shell = [0x4f9a4a, 0x7a7f86, 0x2fbfa0][tier], skin = [0x9ad070, 0x8ab060, 0xa0d8b0][tier], s = [1, 1.12, 1.25][tier];
+    B('dish', shell, 1.0 * s, 0.75 * s, 1.1 * s, 0, 0.22, 0, null, tier === 2 ? 0x0a3328 : 0); B('cyl', 0xe8d8a0, 1.0 * s, 0.1, 1.1 * s, 0, 0.22, 0);
+    for (let k = 0; k < 6; k++) B('ico', shell - 0x101010, 0.26, 0.1, 0.26, Math.sin(k * 1.05) * 0.28 * s, 0.48 * s, Math.cos(k * 1.05) * 0.3 * s).lookAt(0, -2, 0);
+    B('ico', shell - 0x101010, 0.3, 0.12, 0.3, 0, 0.6 * s, 0);
+    if (tier === 1) for (let k = 0; k < 5; k++) B('cone', 0xd8d0c0, 0.1, 0.22, 0.1, Math.sin(k * 1.26) * 0.25, 0.62, Math.cos(k * 1.26) * 0.25);
+    if (tier === 2) for (let k = 0; k < 3; k++) B('cone', 0x7fe9ff, 0.12, 0.3, 0.12, Math.sin(k * 2.1) * 0.2, 0.72, Math.cos(k * 2.1) * 0.2, null, 0x115566);
+    A.hd = limb(0, 0.3, 0.55 * s); B('sph', skin, 0.34, 0.3, 0.4, 0, 0, 0.08, A.hd);
+    eye(-0.08, 0.06, 0.24, 0.75, A.hd); eye(0.08, 0.06, 0.24, 0.75, A.hd); B('box', 0x2a3a1a, 0.12, 0.02, 0.02, 0, -0.05, 0.27, A.hd);
+    A.l1 = limb(0, 0.18, 0); A.l2 = limb(0, 0.18, 0);
+    for (const [x, z, L] of [[-0.4, 0.3, A.l1], [0.4, -0.3, A.l1], [0.4, 0.3, A.l2], [-0.4, -0.3, A.l2]]) B('sph', skin, 0.22, 0.3, 0.24, x * s, -0.06, z * s, L);
+  } else if (type === 'ech') {
+    // Ếch: nhảy cóc, mắt lồi trên đỉnh, miệng rộng; cấp 2 cóc sần, cấp 3 ếch chúa đội vương miện
+    const col = [0x6fd04a, 0x9a8a4a, 0x8a4ad0][tier], belly = [0xe8f8c0, 0xe8e0b0, 0xf0d8ff][tier];
+    A.squash = limb(0, 0, 0);
+    B('sph', col, 0.78, 0.55, 0.72, 0, 0.32, 0, A.squash); B('sph', belly, 0.56, 0.36, 0.4, 0, 0.26, 0.18, A.squash);
+    for (const x of [-0.18, 0.18]) { B('sph', col, 0.26, 0.26, 0.26, x, 0.6, 0.12, A.squash); B('sph', 0xffffff, 0.18, 0.18, 0.1, x, 0.62, 0.22, A.squash); B('sph', tier === 2 ? 0xff2a1a : 0x111111, 0.08, 0.1, 0.05, x, 0.62, 0.27, A.squash, tier === 2 ? 0xaa1100 : 0); }
+    B('tor', 0x2a3a1a, 0.4, 0.3, 0.3, 0, 0.36, 0.24, A.squash).rotation.x = Math.PI / 2 + 0.3;
+    for (const x of [-0.32, 0.32]) { B('sph', col, 0.28, 0.24, 0.42, x, 0.18, -0.05, A.squash); B('sph', col - 0x101010, 0.2, 0.06, 0.26, x * 1.1, 0.03, 0.18, A.squash); }
+    for (const x of [-0.18, 0.18]) B('cyl', col, 0.09, 0.22, 0.09, x, 0.12, 0.28, A.squash);
+    if (tier === 1) for (let k = 0; k < 7; k++) B('sph', 0x6a5a2a, 0.08, 0.06, 0.08, Math.sin(k * 0.9) * 0.3, 0.52, -0.2 + Math.cos(k * 0.9) * 0.15, A.squash);
+    if (tier === 2) { B('cyl', 0xffcc33, 0.26, 0.1, 0.26, 0, 0.66, -0.02, A.squash, 0x553300); for (let k = 0; k < 5; k++) B('cone', 0xffcc33, 0.05, 0.12, 0.05, Math.cos(k * 1.26) * 0.11, 0.75, -0.02 + Math.sin(k * 1.26) * 0.11, A.squash, 0x553300); }
+  } else if (type === 'robot') {
+    // Robot: thân hộp kim loại, đầu có kính phát sáng, ăng-ten; cấp 3 vai giáp đỏ, kính đỏ
+    const met = [0xb0bac4, 0x6a7a8a, 0x3a3f48][tier], vis = [0x7fe9ff, 0x7bff9a, 0xff3a2a][tier], s = [1, 1.1, 1.25][tier];
+    const torso = limb(0, 0.6, 0);
+    B('box', met, 0.56 * s, 0.5, 0.4 * s, 0, 0.2, 0, torso); B('box', met - 0x101010, 0.3, 0.2, 0.04, 0, 0.22, 0.21 * s, torso);
+    for (let k = 0; k < 3; k++) B('sph', [0xff4433, 0xffcc33, 0x66ff66][k], 0.05, 0.05, 0.03, -0.08 + k * 0.08, 0.22, 0.235 * s, torso, [0x661100, 0x664400, 0x116611][k]);
+    A.hd = limb(0, 0.62, 0, torso); B('box', met, 0.44, 0.34, 0.38, 0, 0, 0, A.hd); B('box', 0x1a2a3a, 0.34, 0.12, 0.04, 0, 0.03, 0.19, A.hd);
+    for (const x of [-0.08, 0.08]) B('sph', vis, 0.08, 0.06, 0.03, x, 0.03, 0.21, A.hd, vis & 0x3f3f3f);
+    B('cyl', 0x555555, 0.02, 0.24, 0.02, 0.12, 0.28, 0, A.hd); B('sph', 0xff4433, 0.06, 0.06, 0.06, 0.12, 0.42, 0, A.hd, 0x661100);
+    A.a1 = limb(-0.33 * s, 0.38, 0, torso); A.a2 = limb(0.33 * s, 0.38, 0, torso);
+    for (const a of [A.a1, A.a2]) { B('sph', met - 0x101010, 0.16, 0.16, 0.16, 0, 0, 0, a); B('box', met, 0.11, 0.4, 0.11, 0, -0.22, 0, a); B('box', 0x444a52, 0.15, 0.12, 0.15, 0, -0.46, 0, a); }
+    A.l1 = limb(-0.13, 0.6, 0); A.l2 = limb(0.13, 0.6, 0);
+    for (const l of [A.l1, A.l2]) { B('box', met - 0x080808, 0.14, 0.5, 0.14, 0, -0.27, 0, l); B('box', 0x444a52, 0.2, 0.08, 0.28, 0, -0.55, 0.04, l); }
+    if (tier === 2) for (const a of [A.a1, A.a2]) { B('dish', 0xc0392b, 0.3, 0.2, 0.3, 0, 0.06, 0, a); B('cone', 0xe0e0e0, 0.06, 0.14, 0.06, 0, 0.18, 0, a); }
+    if (tier >= 1) B('box', 0xd9a441, 0.58 * s, 0.06, 0.42 * s, 0, -0.02, 0, torso, tier === 2 ? 0x332200 : 0);
+  } else if (type === 'chuot') {
+    // Chuột: nhỏ, chạy nhanh, tai tròn hồng, đuôi dài, râu; cấp 3 chuột chúa mắt đỏ đội vương miện
+    const col = [0xa0a0a8, 0x7a6450, 0x4a4248][tier];
+    const torso = limb(0, 0.32, 0);
+    B('sph', col, 0.46, 0.4, 0.66, 0, 0, -0.05, torso); B('sph', 0xe8e0d8, 0.3, 0.2, 0.4, 0, -0.1, 0.05, torso);
+    A.hd = limb(0, 0.08, 0.32, torso); B('sph', col, 0.36, 0.32, 0.4, 0, 0, 0.05, A.hd); B('sph', 0xff8aa0, 0.07, 0.06, 0.06, 0, 0, 0.26, A.hd);
+    for (const x of [-0.15, 0.15]) { B('cyl', col, 0.26, 0.04, 0.26, x, 0.2, -0.02, A.hd).rotation.x = Math.PI / 2; B('cyl', 0xffb0c0, 0.18, 0.045, 0.18, x, 0.2, -0.01, A.hd).rotation.x = Math.PI / 2;
+      for (const r of [-0.2, 0.2]) { const w = B('box', 0x333333, 0.2, 0.01, 0.01, x * 0.9, -0.01, 0.22, A.hd); w.rotation.z = r; w.rotation.y = -x * 2; } }
+    eye(-0.08, 0.07, 0.2, 0.7, A.hd); eye(0.08, 0.07, 0.2, 0.7, A.hd);
+    for (const x of [-0.02, 0.02]) B('box', 0xffffff, 0.035, 0.06, 0.02, x, -0.09, 0.24, A.hd);
+    A.tail = limb(0, -0.02, -0.38, torso); for (let k = 0; k < 6; k++) B('sph', 0xe0a0a8, 0.06 - k * 0.006, 0.06 - k * 0.006, 0.12, 0, 0.02 * k, -0.08 - k * 0.09, A.tail);
+    A.l1 = limb(0, 0.2, 0); A.l2 = limb(0, 0.2, 0);
+    for (const [x, z, L] of [[-0.14, 0.16, A.l1], [0.14, -0.18, A.l1], [0.14, 0.16, A.l2], [-0.14, -0.18, A.l2]]) B('sph', 0xffb0c0, 0.1, 0.2, 0.12, x, -0.1, z, L);
+    if (tier >= 1) B('box', 0x8a3a3a, 0.32, 0.06, 0.06, 0, 0.12, 0.25, torso);
+    if (tier === 2) { B('cyl', 0xffcc33, 0.2, 0.07, 0.2, 0, 0.21, 0.05, A.hd, 0x553300); for (let k = 0; k < 4; k++) B('cone', 0xffcc33, 0.04, 0.1, 0.04, Math.cos(k * 1.57) * 0.08, 0.28, 0.05 + Math.sin(k * 1.57) * 0.08, A.hd, 0x553300); }
+  } else if (type === 'ran') {
+    // Rắn: thân nhiều đốt uốn lượn, đầu dẹt, lưỡi chẻ; cấp 2 hổ mang có mang bành, cấp 3 mãng xà hoa văn vàng
+    const col = [0x6abf4a, 0xb08a3a, 0x3a3a4a][tier], pat = [0xd0f070, 0x3a2a1a, 0xffcc33][tier], s = [1, 1.1, 1.3][tier];
+    A.seg = [];
+    for (let k = 0; k < 7; k++) { const sg = limb(0, 0.14 * s, -0.05 - k * 0.17 * s); const r = (0.3 - k * 0.025) * s; B('sph', col, r, r * 0.85, r * 1.2, 0, 0, 0, sg); if (k % 2) B('sph', pat, r * 0.6, r * 0.2, r * 0.6, 0, r * 0.4, 0, sg, tier === 2 ? 0x332200 : 0); A.seg.push(sg); }
+    A.hd = limb(0, 0.22 * s + (tier === 1 ? 0.25 : 0.08), 0.22 * s);
+    if (tier === 1) { B('cyl', col, 0.18, 0.5, 0.16, 0, -0.2, -0.05, A.hd); const hood = B('sph', col, 0.5, 0.5, 0.08, 0, 0.0, -0.08, A.hd); B('sph', pat, 0.2, 0.16, 0.04, 0, 0.02, -0.03, A.hd); }
+    B('sph', col, 0.32 * s, 0.2 * s, 0.4 * s, 0, 0, 0.08, A.hd);
+    eye(-0.08 * s, 0.07 * s, 0.2 * s, 0.75 * s, A.hd); eye(0.08 * s, 0.07 * s, 0.2 * s, 0.75 * s, A.hd);
+    B('box', 0xe02a3a, 0.03, 0.01, 0.16, 0, -0.04, 0.32 * s, A.hd); for (const x of [-0.02, 0.02]) B('box', 0xe02a3a, 0.02, 0.01, 0.06, x, -0.04, 0.42 * s, A.hd).rotation.y = x * 20;
+    if (tier === 2) for (const x of [-0.06, 0.06]) B('cone', 0xffffff, 0.03, 0.08, 0.03, x, -0.08, 0.22, A.hd).rotation.x = Math.PI;
   } else {
     const col = [0xffa94d, 0x3f8fe0, 0xc23b32][tier], belly = [0xffe0b0, 0xc8e0a0, 0xd8b0a0][tier], s = [0.85, 1, 1.15][tier];
     const torso = limb(0, 0.68, 0); torso.rotation.x = tier === 2 ? -0.4 : -0.1;
@@ -559,11 +712,14 @@ function animEnemy(e, t, dt) {
   if (A.top) { A.top.rotation.z = s * 0.08; A.top.scale.y = 1 + c * 0.05; }
   if (A.roll) A.roll.rotation.x += dt * 4 * sp;
   if (A.tail) A.tail.rotation.y = s * 0.35;
+  if (A.fly) { A.fly.userData.y0 ??= A.fly.position.y; A.fly.position.y = A.fly.userData.y0 + Math.sin(t * 3 + e.ph) * 0.08; }
+  if (A.w1) { A.w1.rotation.z = s * 0.7; A.w2.rotation.z = -s * 0.7; }
+  if (A.seg) A.seg.forEach((g2, k) => { g2.position.x = Math.sin(t * 6 * sp + e.ph - k * 0.9) * 0.12; });
   if (e.born < 1) e.born = Math.min(1, e.born + dt * 3);
   const h = e.hitT > 0 ? e.hitT / 0.15 : 0; e.hitT -= dt;
   const k = e.size * back(e.born);
   A.body.scale.set(k * (1 + 0.25 * h), k * (1 - 0.2 * h), k * (1 + 0.25 * h));
-  A.body.position.y = Math.abs(s) * 0.06 * e.size;
+  A.body.position.y = Math.abs(s) * 0.06 * e.size + (e.jump > 0 ? Math.sin((1 - e.jump / SK.jumpT) * Math.PI) * 0.5 * e.size : 0);
   const f = Math.max(0, e.hp / e.maxHp); A.fg.scale.x = 0.9 * f; A.fg.position.x = -0.45 * (1 - f);
   A.fg.material.color.setHex(f > 0.5 ? 0x66ff66 : f > 0.25 ? 0xffcc33 : 0xff4433);
   A.hb.quaternion.copy(camera.quaternion);
@@ -572,6 +728,7 @@ function animEnemy(e, t, dt) {
 
 // ---------- mô hình tháp ----------
 // chiều cao bệ tháp; pháo phòng không đặt trên ụ bê tông thấp để chân càng tì xuống nền
+const TS = 0.74; // tỉ lệ thu nhỏ cả cụm tháp cho vừa 1 ô
 const pedH = (type, lv) => type === 'phao' && lv === 1 ? 0.14 : [0.36, 0.46, 0.56][lv];
 function towerModel(type, lv) {
   const g = new THREE.Group(), h = pedH(type, lv);
@@ -1013,7 +1170,7 @@ function shake(a, t = 0.25) { shakeA = Math.max(shakeA, a); shakeT = Math.max(sh
 const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false });
 function blob(parent, s, y = 0.02) { const m = new THREE.Mesh(G.plane, shMat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.scale.setScalar(s); parent.add(m); return m; }
-const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, nhen: 0x5a4a7a, slime: 0x6fd6ff, bo: 0x2f7a4a, xuong: 0xf2ead2 };
+const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, nhen: 0x5a4a7a, slime: 0x6fd6ff, bo: 0x2f7a4a, xuong: 0xf2ead2, doi: 0x6a4a8a, phap: 0x7a3fd0, trung: 0xf0e6c8, ma: 0xeef6ff, heo: 0xa8754e, rua: 0x4f9a4a, ech: 0x6fd04a, robot: 0xb0bac4, chuot: 0xa0a0a8, ran: 0x6abf4a };
 
 // ================= LOGIC GAME =================
 function newGame() {
@@ -1073,6 +1230,7 @@ function makeWave(w) {
   for (let k = 0; k < n1; k++) list.push({ type: pick(), tier: 0 });
   for (let k = 0; k < n2; k++) list.push({ type: pick(), tier: 1 });
   for (let k = 0; k < n3; k++) list.push({ type: pick(), tier: 2 });
+  for (const s of list.filter(s => s.type === 'chuot')) for (let k = 1; k < SK.swarm; k++) list.push({ type: 'chuot', tier: s.tier });
   const mul = 1 + CFG.hpPerWave * (w - 1);
   for (const s of list) { const E = ENEMIES[s.type]; s.hp = E.hp * CFG.tierHp[s.tier] * mul; s.reward = Math.round(E.reward * CFG.tierHp[s.tier]); }
   if (w % 50 === 0) list.push({ type: pick(), tier: 2, boss: true, hp: list.reduce((a, s) => a + s.hp, 0), reward: list.reduce((a, s) => a + s.reward, 0) });
@@ -1093,10 +1251,16 @@ function spawn(s, k = 0) {
   blob(g, sc * 1.4);
   g.position.set(e.x, 0, e.z); inkMerge(A.body, A, 1.07); scene.add(g); S.enemies.push(e);
 }
-function hurt(e, dmg) {
-  if (e.dead) return; e.hp -= dmg * e.armor; e.hitT = 0.15;
+function hurt(e, dmg, src) {
+  if (e.dead) return;
+  let k = e.armor;
+  if (e.type === 'robot' && src === 'dien') k = SK.robotZap;
+  if (e.type === 'rua' && e.shell) k *= SK.shellDmg;
+  if (e.type === 'ran' && src === 'no') k *= SK.snakeBoom;
+  e.hp -= dmg * k; e.hitT = 0.15;
   if (e.hp <= 0) {
-    e.dead = true; S.money += e.reward; e.A.hb.visible = false;
+    e.dead = true; S.money += e.reward; e.A.hb.visible = false; e.A.body.visible = true;
+    if (e.type === 'trung') hatch(e);
     const g = e.g, y0 = 0.5 * e.size + 0.2;
     burst(e.x, y0, e.z, DEATH[e.type], e.boss ? 30 : 10, e.boss ? 4 : 2.5, 0.6, 0.1 * e.size + 0.05);
     floatText(e.x, 1.3 * e.size + 0.5, e.z, '+' + e.reward);
@@ -1105,18 +1269,41 @@ function hurt(e, dmg) {
     fx.push({ m: g, t: 0, life: 0.5, keep: true, fin() { freeMerged(g); }, upd(k) { g.rotation.z = side * back(Math.min(1, k * 1.6)) * 1.5; g.position.y = -k * k * 0.5 * e.size; g.scale.setScalar(1 - k * 0.5); } });
   }
 }
-function splash(x, z, r, dmg) { for (const e of S.enemies) if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r) hurt(e, dmg); }
-function progress(e) { return e.cur < 0 ? 1e4 - e.x : S.dist[e.tc] + Math.hypot(e.x - cx(e.tc % COLS), e.z - cz((e.tc / COLS) | 0)); }
+function splash(x, z, r, dmg) { for (const e of S.enemies) if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r) hurt(e, dmg, 'no'); }
+// trứng vỡ: nở nhện tại chỗ (ổ trứng chúa nở nhện độc)
+function hatch(e) {
+  const tier = e.tier === 2 ? 1 : 0, mul = 1 + CFG.hpPerWave * Math.max(0, S.wave - 1), E = ENEMIES.nhen;
+  for (let k = 0; k < SK.hatchN; k++) {
+    spawn({ type: 'nhen', tier, hp: E.hp * CFG.tierHp[tier] * mul, reward: Math.round(E.reward * CFG.tierHp[tier]) });
+    const n = S.enemies[S.enemies.length - 1], a = k / SK.hatchN * Math.PI * 2;
+    Object.assign(n, { x: e.x + Math.cos(a) * 0.25, z: e.z + Math.sin(a) * 0.25, cur: e.cur, tc: e.tc }); n.g.position.set(n.x, 0, n.z);
+  }
+  burst(e.x, 0.4, e.z, 0xf0e6c8, 12, 2.5, 0.5, 0.08);
+}
+// đặc tính chạy mỗi khung hình, trả về hệ số tốc độ
+function skillTick(e, dt) {
+  const T = e.type;
+  if (T === 'phap') { e.hT = (e.hT ?? SK.healEvery) - dt; if (e.hT <= 0) { e.hT = SK.healEvery; let n = 0;
+    for (const o of S.enemies) if (!o.dead && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 <= SK.healR ** 2 && o.hp < o.maxHp) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * SK.healPct); n++; }
+    if (n) { wave(e.x, e.z, SK.healR, 0x66ff88); burst(e.x, 1, e.z, 0x7bff9a, 6, 1.5, 0.5, 0.06, 0, 0x22aa44); } } }
+  if (T === 'ma') { e.gT = (e.gT ?? Math.random() * SK.ghostCycle) + dt; e.hide = e.gT % SK.ghostCycle > SK.ghostCycle - SK.ghostHide; e.A.body.visible = !e.hide || ((S.time * 12) | 0) % 5 === 0; }
+  if (T === 'heo' && e.hp < e.maxHp * SK.rageHp) { if (!e.rage) { e.rage = true; floatText(e.x, 1.4, e.z, 'Nổi điên!', '#ff6655'); } return SK.rageMul; }
+  if (T === 'rua') { e.sT = (e.sT ?? Math.random() * SK.shellCycle) + dt; const sh = e.sT % SK.shellCycle > SK.shellCycle - SK.shellT; if (sh !== e.shell) { e.shell = sh; for (const p of [e.A.hd, e.A.l1, e.A.l2]) if (p) p.visible = !sh; } }
+  if (T === 'ech') { e.jT = (e.jT ?? Math.random() * SK.jumpEvery) - dt; if (e.jT <= 0) { e.jT = SK.jumpEvery; e.jump = SK.jumpT; }
+    if (e.jump > 0) { e.jump -= dt; return 1 + 1 / (SK.jumpT * e.speed); } }
+  return 1;
+}
+function progress(e) { if (e.type === 'doi') return Math.hypot(e.x - cx(COLS - 1), e.z - cz(BASE[0])); return e.cur < 0 ? 1e4 - e.x : S.dist[e.tc] + Math.hypot(e.x - cx(e.tc % COLS), e.z - cz((e.tc / COLS) | 0)); }
 function targetFor(x, z, range) {
   let best = null, bp = 1e9;
-  for (const e of S.enemies) { if (e.dead || (e.x - x) ** 2 + (e.z - z) ** 2 > range * range) continue; const p = progress(e); if (p < bp) { bp = p; best = e; } }
+  for (const e of S.enemies) { if (e.dead || e.hide || (e.x - x) ** 2 + (e.z - z) ** 2 > range * range) continue; const p = progress(e); if (p < bp) { bp = p; best = e; } }
   return best;
 }
 function chainFrom(first, n, hop) {
   const out = [first];
   while (out.length < n) {
     const l = out[out.length - 1]; let b = null, bd = hop * hop;
-    for (const e of S.enemies) { if (e.dead || out.includes(e)) continue; const d = (e.x - l.x) ** 2 + (e.z - l.z) ** 2; if (d < bd) { bd = d; b = e; } }
+    for (const e of S.enemies) { if (e.dead || e.hide || out.includes(e)) continue; const d = (e.x - l.x) ** 2 + (e.z - l.z) ** 2; if (d < bd) { bd = d; b = e; } }
     if (!b) break; out.push(b);
   }
   return out;
@@ -1133,7 +1320,13 @@ function update(dt) {
   // quái di chuyển
   for (const e of S.enemies) {
     if (e.dead) continue;
-    let step = e.speed * dt;
+    let step = e.speed * dt * skillTick(e, dt);
+    if (e.type === 'doi') {
+      const dx = cx(COLS - 1) - e.x, dz = cz(BASE[0]) - e.z, d = Math.hypot(dx, dz);
+      if (d > 1e-4) e.g.rotation.y = Math.atan2(dx, dz);
+      if (d <= step) { e.dead = true; e.reached = true; } else { e.x += dx / d * step; e.z += dz / d * step; }
+      step = 0;
+    }
     while (step > 0) {
       const tx = cx(e.tc % COLS), tz = cz((e.tc / COLS) | 0), dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
       if (d > 1e-4) e.g.rotation.y = Math.atan2(dx, dz);
@@ -1157,8 +1350,8 @@ function update(dt) {
     if (!tg || t.cd > 0) continue;
     t.cd = 1 / T.rate[lv]; t.kick = 0.12; t.fireT = 0; t.zapT = 0.15; if (lv === 2 && t.type === 'sung') t.spinV = 30;
     if (T.kind === 'zap') {
-      const ch = chainFrom(tg, T.chain[lv], 1.8), pts = [new THREE.Vector3(t.x, 0.62 + pedH(t.type, lv) + t.A.zapY, t.z)];
-      for (const e of ch) { hurt(e, T.dmg[lv]); pts.push(new THREE.Vector3(e.x, 0.6 * e.size + 0.3, e.z)); }
+      const ch = chainFrom(tg, T.chain[lv], 1.8), pts = [new THREE.Vector3(t.x, 0.62 + (pedH(t.type, lv) + t.A.zapY) * TS, t.z)];
+      for (const e of ch) { hurt(e, T.dmg[lv], t.type); pts.push(new THREE.Vector3(e.x, 0.6 * e.size + 0.3, e.z)); }
       bolt(pts);
     } else fire(t, tg);
   }
@@ -1190,8 +1383,8 @@ function update(dt) {
   S.enemies = S.enemies.filter(e => !e.dead); S.shots = S.shots.filter(s => !s.done); S.cars = S.cars.filter(c => !c.done);
 }
 function fire(t, tg) {
-  const T = TOWERS[t.type], lv = t.lv, ang = t.aim ?? t.A.head.rotation.y, h = pedH(t.type, lv) + 0.62;
-  const fw = t.A.muzzle || 0.45, sx = t.x + Math.sin(ang) * fw, sz = t.z + Math.cos(ang) * fw, sy = h + (t.type === 'phao' ? [0.45, 1.0, 0.75][lv] : t.type === 'cung' ? [0.55, 0.6, 0.65][lv] : 0.4);
+  const T = TOWERS[t.type], lv = t.lv, ang = t.aim ?? t.A.head.rotation.y, h = pedH(t.type, lv);
+  const fw = (t.A.muzzle || 0.45) * TS, sx = t.x + Math.sin(ang) * fw, sz = t.z + Math.cos(ang) * fw, sy = 0.62 + (h + (t.type === 'phao' ? [0.45, 1.0, 0.75][lv] : t.type === 'cung' ? [0.55, 0.6, 0.65][lv] : 0.4)) * TS;
   if (t.A.missiles) { const ms = t.A.missiles, m = ms[(t.mi = ((t.mi || 0) + 1) % ms.length)]; m.userData.r = Math.min(1.2, 0.6 / T.rate[lv]); }
   let g, sp = 12, arc = 0, spin = false, trail = false;
   if (t.type === 'cung') { burst(sx, sy, sz, 0xf3e3b8, 2, 1, 0.25, 0.04, 2); g = part('box', T.pc, 0.04, 0.04, 0.45); part('cone', 0x888888, 0.07, 0.12, 0.07, 0, 0, 0.25, g).rotation.x = Math.PI / 2; sp = 13; arc = 0.9; }
@@ -1368,7 +1561,7 @@ function loop(now) {
   for (const tw of S.towers) {
     const A = tw.A, gd = S.paused || S.over ? 0 : dt * S.speed; if (tw.kick > 0) tw.kick -= dt;
     tw.fireT = (tw.fireT ?? 9) + gd;
-    if (tw.pop < 1) { tw.pop = Math.min(1, tw.pop + dt * 3.2); const b = Math.max(0.01, back(tw.pop)), sq = Math.sin(tw.pop * Math.PI) * (1 - tw.pop) * 0.5; tw.g.scale.set(b * (1 + sq), b * (1 - sq), b * (1 + sq)); if (tw.pop === 1) { tw.g.scale.setScalar(1); burst(tw.x, 0.66, tw.z, 0xc8b89a, 6, 1.6, 0.4, 0.08, 6); } }
+    if (tw.pop < 1) { tw.pop = Math.min(1, tw.pop + dt * 3.2); const b = Math.max(0.01, back(tw.pop)), sq = Math.sin(tw.pop * Math.PI) * (1 - tw.pop) * 0.5; tw.g.scale.set(b * (1 + sq) * TS, b * (1 - sq) * TS, b * (1 + sq) * TS); if (tw.pop === 1) { tw.g.scale.setScalar(TS); burst(tw.x, 0.66, tw.z, 0xc8b89a, 6, 1.6, 0.4, 0.08, 6); } }
     if (tw.zapT > 0) tw.zapT -= dt;
     const kc = kickC(tw.fireT), H = A.head, aimed = tw.aim !== undefined;
     // xoay mượt về phía quái; rảnh lâu thì đảo nhìn quanh
@@ -1389,7 +1582,7 @@ function loop(now) {
     if (A.orb) { const ch = tw.idle === 0 && tw.cd > 0 ? Math.max(0, 1 - tw.cd * TOWERS.dien.rate[tw.lv]) : 0; A.orb.scale.setScalar(A.orb.userData.s0 * (1 + Math.sin(t * 6) * 0.1 + ch * ch * 0.35 + Math.max(0, tw.zapT || 0) * 4)); if (A.halo) A.halo.rotation.y += dt * (0.5 + ch * ch * 4 + kc * 6); }
     else if (A.halo) A.halo.rotation.y += dt * 1.5;
     if (A.flag) A.flag.rotation.y = Math.sin(t * 3 + tw.i) * 0.3 + Math.sin(t * 7.3 + tw.i) * 0.08;
-    if (A.orb && Math.random() < dt * 3) burst(tw.x, 0.62 + pedH(tw.type, tw.lv) + A.zapY, tw.z, 0xbff6ff, 1, 1, 0.2, 0.05, 0, 0x55ccee);
+    if (A.orb && Math.random() < dt * 3) burst(tw.x, 0.62 + (pedH(tw.type, tw.lv) + A.zapY) * TS, tw.z, 0xbff6ff, 1, 1, 0.2, 0.05, 0, 0x55ccee);
     if (!A.spin && !A.recoil && !A.arm && !A.car && !A.orb) A.head.position.y = pedH(tw.type, tw.lv) + Math.sin(t * 2 + tw.i) * 0.02;
     if (A.car && A.car.visible) A.car.position.y = A.car.userData.y0 + Math.abs(Math.sin(t * 3 + tw.i)) * 0.02;
   }
