@@ -971,7 +971,7 @@ const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, 
 function newGame() {
   if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) scene.remove(t.g); }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
-    queue: [], spawnT: 0, countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0 };
+    queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0 };
   S.dist = bfs(S.walls); drawPath(); setTool('wall'); select(null); ui(); $('over').style.display = 'none';
 }
 const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
@@ -1032,7 +1032,7 @@ function makeWave(w) {
 }
 function startWave() {
   if (S.over) return;
-  S.wave++; const q = makeWave(S.wave); if (!S.queue.length) S.spawnT = 0; S.queue.push(...q); S.countdown = -1;
+  S.wave++; const q = makeWave(S.wave); S.streams.push({ q, t: 0 }); S.countdown = -1;  // mỗi lượt 1 dòng quái riêng, ra song song với lượt đang chạy
   const b = q.find(s => s.boss); flash(b ? 'Lượt ' + S.wave + ': BOSS xuất hiện!' : 'Lượt ' + S.wave);
   ui();
 }
@@ -1078,7 +1078,9 @@ function update(dt) {
   S.time += dt;
   // lượt
   if (S.queue.length) { S.spawnT -= dt; if (S.spawnT <= 0) { spawn(S.queue.shift()); S.spawnT = CFG.spawnGap; } }
-  else if (S.countdown < 0 && !S.enemies.length) { S.countdown = CFG.waveDelay; }
+  for (const st of S.streams) { st.t -= dt; if (st.t <= 0 && st.q.length) { spawn(st.q.shift()); st.t = CFG.spawnGap; } }
+  S.streams = S.streams.filter(st => st.q.length);
+  if (!S.queue.length && !S.streams.length && S.countdown < 0 && !S.enemies.length) { S.countdown = CFG.waveDelay; }
   if (S.countdown >= 0) { S.countdown -= dt; if (S.countdown <= 0) startWave(); }
   // quái di chuyển
   for (const e of S.enemies) {
