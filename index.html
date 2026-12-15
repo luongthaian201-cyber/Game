@@ -103,9 +103,9 @@ const THREE = window.THREE;
 {
 // ================= CẤU HÌNH CHỈ SỐ (chỉnh cân bằng tại đây) =================
 const CFG = {
-  cols: 20, rows: 10, startMoney: 200, baseHp: 20, wallCost: 10, sellRate: 0.8,
+  cols: 20, rows: 10, startMoney: 500, baseHp: 20, wallCost: 10, sellRate: 0.8,
   upCost: [1.5, 2],            // giá nâng cấp cấp 2, cấp 3 = hệ số x giá gốc
-  hpPerWave: 0.01,             // +1% máu gốc mỗi lượt
+  hpPerWave: 0.02,             // +2% máu gốc mỗi lượt
   spawnGap: 0.8, waveDelay: 8, firstDelay: 20,
   tierHp: [1, 3, 9], tierScale: [0.55, 0.78, 1.0], tierBaseDmg: [1, 3, 5], bossBaseDmg: 10,
 };
@@ -164,6 +164,12 @@ scene.background = new THREE.Color(0xa8dcf0);
 scene.fog = new THREE.Fog(0xa8dcf0, 40, 85);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 const CAMDIR = new THREE.Vector3(0, 1, 0.72).normalize(), DIR_TILT = CAMDIR.clone(), DIR_TOP = new THREE.Vector3(0, 1, 0.03).normalize();
+// màn dọc (điện thoại cầm dọc): xoay góc nhìn 90° để chiều dài bản đồ chạy dọc màn hình, lối vào ở trên, căn cứ ở dưới
+const DIR_TILT_P = new THREE.Vector3(0.72, 1, 0).normalize(), DIR_TOP_P = new THREE.Vector3(0.03, 1, 0).normalize();
+let topView = false;
+function applyDir() { const port = camera.aspect < 1; CAMDIR.copy(port ? (topView ? DIR_TOP_P : DIR_TILT_P) : (topView ? DIR_TOP : DIR_TILT)); }
+// khoảng cách camera vừa khít bản đồ theo tỉ lệ màn hình
+function fitDist() { const port = camera.aspect < 1, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), hw = (port ? ROWS : COLS) / 2 + 1, hh = (port ? COLS : ROWS) / 2 + 1; return Math.max(hw / (t * camera.aspect), hh / t) * 0.95; }
 const cam = { tx: 0, tz: 0, dist: 18 };
 function placeCam() {
   camera.position.set(cam.tx + CAMDIR.x * cam.dist, CAMDIR.y * cam.dist, cam.tz + CAMDIR.z * cam.dist);
@@ -1021,7 +1027,7 @@ function nextCell(i) {
 
 function makeWave(w) {
   const types = Object.keys(ENEMIES), list = [], pick = () => types[(Math.random() * types.length) | 0];
-  const n1 = 1 + Math.floor((w - 1) / 2), n2 = Math.floor(w / 10), n3 = Math.floor(w / 20);
+  const n1 = 10 + Math.floor((w - 1) / 2), n2 = Math.floor(w / 10), n3 = Math.floor(w / 20);
   for (let k = 0; k < n1; k++) list.push({ type: pick(), tier: 0 });
   for (let k = 0; k < n2; k++) list.push({ type: pick(), tier: 1 });
   for (let k = 0; k < n3; k++) list.push({ type: pick(), tier: 2 });
@@ -1032,16 +1038,16 @@ function makeWave(w) {
 }
 function startWave() {
   if (S.over) return;
-  S.wave++; const q = makeWave(S.wave); S.streams.push({ q, t: 0 }); S.countdown = -1;  // mỗi lượt 1 dòng quái riêng, ra song song với lượt đang chạy
+  S.wave++; const q = makeWave(S.wave); const b0 = S.enemies.filter(e => e.x < -COLS / 2 - 0.5).length; q.forEach((s, k) => spawn(s, k + b0 + (b0 % 2))); S.countdown = -1;  // cả lượt ra cùng lúc (xếp đội hình sau cổng), song song với lượt đang chạy
   const b = q.find(s => s.boss); flash(b ? 'Lượt ' + S.wave + ': BOSS xuất hiện!' : 'Lượt ' + S.wave);
   ui();
 }
-function spawn(s) {
+function spawn(s, k = 0) {
   const E = ENEMIES[s.type], { g, A } = enemyModel(s.type, s.tier, s.boss);
   const sc = s.boss ? 1.6 : CFG.tierScale[s.tier]; A.body.scale.setScalar(sc); A.hb.position.y *= sc / 0.72; A.hb.position.y = Math.max(A.hb.position.y, 1.1);
-  const row = ENTRY[(Math.random() * ENTRY.length) | 0];
+  const row = ENTRY[k % ENTRY.length], back = Math.floor(k / ENTRY.length) * 0.7;
   const e = { type: s.type, tier: s.tier, boss: !!s.boss, hp: s.hp, maxHp: s.hp, reward: s.reward, armor: E.armor, speed: E.speed * (s.boss ? 0.6 : 1),
-    dmg: s.boss ? CFG.bossBaseDmg : CFG.tierBaseDmg[s.tier], x: -COLS / 2 - 1.5, z: cz(row) + rnd(-0.2, 0.2), cur: -1, tc: idx(0, row), g, A, ph: rnd(0, 6), size: sc, born: 0, hitT: 0 };
+    dmg: s.boss ? CFG.bossBaseDmg : CFG.tierBaseDmg[s.tier], x: -COLS / 2 - 1.5 - back, z: cz(row) + rnd(-0.25, 0.25), cur: -1, tc: idx(0, row), g, A, ph: rnd(0, 6), size: sc, born: 0, hitT: 0 };
   blob(g, sc * 1.4);
   g.position.set(e.x, 0, e.z); inkMerge(A.body, A, 1.07); scene.add(g); S.enemies.push(e);
 }
@@ -1229,8 +1235,7 @@ function setQuality(q) {
 }
 $('bQual').onclick = () => setQuality(quality === 'cao' ? 'thap' : 'cao');
 $('bQual').textContent = 'Nét: ' + (quality === 'cao' ? 'Cao' : 'Thấp');
-let topView = false;
-$('bView').onclick = () => { topView = !topView; CAMDIR.copy(topView ? DIR_TOP : DIR_TILT); $('bView').textContent = topView ? 'Nhìn chéo' : 'Nhìn từ trên'; clampCam(); };
+$('bView').onclick = () => { topView = !topView; applyDir(); $('bView').textContent = topView ? 'Nhìn chéo' : 'Nhìn từ trên'; clampCam(); };
 $('bPause').onclick = () => { S.paused = !S.paused; ui(); };
 $('bAgain').onclick = () => newGame();
 
@@ -1269,7 +1274,7 @@ function pickCell(px, py) {
   return cellAt(p);
 }
 function cellAt(p) { if (!p) return -1; const c = Math.floor(p.x + COLS / 2), r = Math.floor(p.z + ROWS / 2); return c >= 0 && c < COLS && r >= 0 && r < ROWS ? idx(c, r) : -1; }
-function clampCam() { cam.tx = Math.max(-COLS / 2, Math.min(COLS / 2, cam.tx)); cam.tz = Math.max(-ROWS / 2, Math.min(ROWS / 2, cam.tz)); cam.dist = Math.max(6, Math.min(30, cam.dist)); placeCam(); }
+function clampCam() { cam.tx = Math.max(-COLS / 2, Math.min(COLS / 2, cam.tx)); cam.tz = Math.max(-ROWS / 2, Math.min(ROWS / 2, cam.tz)); cam.dist = Math.max(6, Math.min(40, cam.dist)); placeCam(); }
 const ptr = new Map(); let drag = null, pinch = null;
 const cv = renderer.domElement;
 cv.addEventListener('pointerdown', e => {
@@ -1304,8 +1309,12 @@ function showGhost(i) {
   ghost.visible = true; ghost.position.set(cx(i % COLS), S.tool !== 'wall' && S.walls[i] ? 0.9 : 0.31, cz((i / COLS) | 0));
   ghost.material.color.setHex(ok ? 0x7bd88f : 0xff5f56);
 }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!resize.done) { cam.dist = w / h < 1.4 ? 26 : 20; resize.done = true; } clampCam(); }
+// lấy đúng kích thước khung vẽ đang hiển thị (iPhone đổi chiều cao khi thanh địa chỉ ẩn/hiện, có tai thỏ) để hình không bị méo
+function resize() { const r = renderer.domElement.getBoundingClientRect(), w = Math.max(1, Math.round(r.width || innerWidth)), h = Math.max(1, Math.round(r.height || innerHeight)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); const port = w < h; if (resize.port !== port) { resize.port = port; applyDir(); cam.dist = fitDist(); } clampCam(); }
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 300));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(renderer.domElement);
 
 // ================= VÒNG LẶP =================
 let last = performance.now();
