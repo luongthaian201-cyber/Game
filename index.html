@@ -1356,6 +1356,6 @@ newGame(); resize(); $('load').remove(); requestAnimationFrame(loop);
 window.__td = { get S() { return S; }, camera, pickCell, tapCell, startWave, canWall, idx, update, makeWave, cam, upgrade, scene, enemyModel, buildTowerMesh, select };
 }
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()));</script>
 </body>
 </html>
