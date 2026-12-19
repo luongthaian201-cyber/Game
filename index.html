@@ -190,16 +190,10 @@ const DEF = JSON.parse(JSON.stringify({ CFG, ENEMIES, TOWERS })), CFG_KEY = 'td_
 const MAPS = {
   goc:  { name: 'Thung lũng', size: '5x10', desc: 'Bản đồ gốc: 1 cổng, căn cứ bên phải', cols: 10, rows: 5, entries: [[0, 2]], base: [[9, 2]],
           path: [[[0, 2], [1, 2], [1, 0], [3, 0], [3, 4], [6, 4], [6, 0], [8, 0], [8, 2], [9, 2]]] },
-  hai:  { name: 'Thung lũng 2 cổng', size: '6x12', desc: 'Quái vào từ 2 góc trái, chia đều 2 cổng', cols: 12, rows: 6, entries: [[0, 0], [0, 5]], base: [[11, 2], [11, 3]],
-          path: [[[0, 0], [5, 0], [5, 2], [8, 2], [8, 0], [10, 0], [10, 2], [11, 2]], [[0, 5], [5, 5], [5, 3], [5, 2]]] },
-  da:   { name: 'Bãi đá', size: '6x12', desc: '9 tảng đá có sẵn chắn đường, không xây, không bán', cols: 12, rows: 6, entries: [[0, 2], [0, 3]], base: [[11, 2], [11, 3]],
-          rocks: [[3, 2], [2, 4], [5, 1], [6, 3], [8, 2], [9, 4], [9, 1], [3, 5], [8, 5]],
-          path: [[[0, 2], [1, 2], [1, 0], [4, 0], [4, 5], [7, 5], [7, 0], [10, 0], [10, 2], [11, 2]], [[0, 3], [1, 3], [1, 2]]] },
-  dem:  { name: 'Đêm tối', size: '5x10', desc: 'Tầm bắn mọi tháp giảm 30%. Tháp đèn soi sáng trả tầm bình thường', cols: 10, rows: 5, entries: [[0, 2]], base: [[9, 2]], dark: 0.7,
-          path: [[[0, 2], [1, 2], [1, 0], [3, 0], [3, 4], [6, 4], [6, 0], [8, 0], [8, 2], [9, 2]]] },
-  giua: { name: 'Căn cứ ở giữa', size: '9x9', desc: 'Căn cứ ở tâm, quái đến từ 4 phía', cols: 9, rows: 9, entries: [[4, 0], [8, 4], [4, 8], [0, 4]], base: [[4, 4]],
-          path: [[[4, 0], [4, 1], [2, 1], [2, 3], [3, 3], [3, 4], [4, 4]], [[8, 4], [7, 4], [7, 2], [5, 2], [5, 3], [4, 3], [4, 4]],
-                 [[4, 8], [4, 7], [6, 7], [6, 5], [5, 5], [5, 4], [4, 4]], [[0, 4], [1, 4], [1, 6], [3, 6], [3, 5], [4, 5], [4, 4]]] },
+  hai:  { name: 'Thung lũng 2 cổng', size: '5x10', desc: 'Quái vào từ 2 góc trái, chia đều 2 cổng', cols: 10, rows: 5, entries: [[0, 0], [0, 4]], base: [[9, 2]],
+          path: [[[0, 0], [4, 0], [4, 2], [6, 2], [6, 0], [8, 0], [8, 2], [9, 2]], [[0, 4], [4, 4], [4, 2]]] },
+  giua: { name: 'Căn cứ ở giữa', size: '7x7', desc: 'Căn cứ ở tâm, quái đến từ 4 phía', cols: 7, rows: 7, entries: [[3, 0], [6, 3], [3, 6], [0, 3]], base: [[3, 3]],
+          path: [[[3, 0], [3, 3]], [[6, 3], [3, 3]], [[3, 6], [3, 3]], [[0, 3], [3, 3]]] },
 };
 const MODES = [['gioihan', 'Giới hạn tháp', 'Mỗi ván chỉ dùng 3 dòng tháp chọn trước'], ['khongtuong', 'Không tường', 'Quái đi đường có sẵn, tháp đặt trên các bệ cố định'], ['boss', 'Đua boss', 'Boss mỗi 10 lượt, thưởng gấp 5 tiền 1 lượt thường']];
 let MAPK = 'goc', MODE = {}, PICK = [];
@@ -315,7 +309,7 @@ if (DARK) { scene.background.setHex(0x141d36); scene.fog.color.setHex(0x141d36);
 
 const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24), cone: new THREE.ConeGeometry(0.5, 1, 20), sph: new THREE.SphereGeometry(0.5, 24, 16), ico: new THREE.IcosahedronGeometry(0.5, 0), tor: new THREE.TorusGeometry(0.5, 0.07, 8, 32), plane: new THREE.PlaneGeometry(1, 1), cylT: new THREE.CylinderGeometry(0.36, 0.5, 1, 24), cyl8: new THREE.CylinderGeometry(0.5, 0.5, 1, 8), torW: new THREE.TorusGeometry(0.5, 0.13, 10, 32), dish: new THREE.SphereGeometry(0.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), arc: new THREE.TorusGeometry(0.5, 0.035, 8, 32, Math.PI) };
 const MC = {};
-const TOON = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const TOON = (() => { const d = new Uint8Array([125, 180, 225, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const M = (c, e = 0) => MC[c + '_' + e] || (MC[c + '_' + e] = new THREE.MeshToonMaterial({ color: c, emissive: e, gradientMap: TOON }));
 // viền nét đen kiểu hoạt hình + đổ bóng
 const LINE = new THREE.MeshBasicMaterial({ color: 0x1e140c, side: THREE.BackSide });
@@ -373,7 +367,7 @@ function grassTex(w, h, base, rep) {
   const greens = ['#7cc83f', '#5fae32', '#8fd44a', '#56a02c', '#9adf55'];
   for (let k = 0; k < 260; k++) { g.fillStyle = greens[k % 5]; g.globalAlpha = 0.35; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(10, 46), rnd(6, 26), rnd(0, 3), 0, 7); g.fill(); }
   g.globalAlpha = 0.8;
-  const nb = w * h / 160; for (let k = 0; k < nb; k++) { const x = Math.random() * w, y = Math.random() * h, dx = rnd(-3, 3), dy = rnd(5, 11); g.lineCap = 'round'; g.strokeStyle = k % 3 ? greens[(k * 7) % 5] : '#3f8a22'; g.lineWidth = rnd(1.5, 2.5); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dx * 0.3, y - dy * 0.6, x + dx, y - dy); g.stroke(); }
+  const nb = w * h / 420; for (let k = 0; k < nb; k++) { const x = Math.random() * w, y = Math.random() * h, dx = rnd(-3, 3), dy = rnd(5, 11); g.lineCap = 'round'; g.strokeStyle = k % 3 ? greens[(k * 7) % 5] : '#3f8a22'; g.lineWidth = rnd(1.5, 2.5); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dx * 0.3, y - dy * 0.6, x + dx, y - dy); g.stroke(); }
   for (let k = 0; k < w * h / 9000; k++) { const x = Math.random() * w, y = Math.random() * h; g.fillStyle = ['#ffffff', '#ffe14d', '#ff7aa0'][k % 3]; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); g.fillStyle = '#c98a00'; g.beginPath(); g.arc(x, y, 0.9, 0, 7); g.fill(); }
   g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
@@ -390,7 +384,7 @@ function fieldTex() {
 }
 const field = new THREE.Mesh(new THREE.PlaneGeometry(COLS, ROWS), new THREE.MeshLambertMaterial({ map: fieldTex() }));
 field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field);
-const outer = new THREE.Mesh(new THREE.PlaneGeometry(140, 90), new THREE.MeshLambertMaterial({ map: grassTex(1024, 1024, '#74b83a', [10, 6]) }));
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(140, 90), new THREE.MeshLambertMaterial({ map: grassTex(1024, 1024, '#6fb23a', [8, 5]) }));
 outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; outer.receiveShadow = true; scene.add(outer);
 const grid = new THREE.GridHelper(COLS, COLS, 0x3f7a22, 0x3f7a22); grid.scale.z = ROWS / COLS; grid.position.y = 0.01; grid.material.transparent = true; grid.material.opacity = 0.0; grid.visible = false; scene.add(grid);
 // viền đất quanh sân
