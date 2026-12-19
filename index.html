@@ -50,6 +50,16 @@ button:disabled{opacity:.45;cursor:default}
 #set input{width:70px;font:inherit;font-size:16px;background:#1e140c;color:inherit;border:1px solid #6b4a2a;border-radius:6px;padding:4px}
 #set .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;position:sticky;bottom:-16px;background:var(--panel);padding:8px 0}
 #set .row button{flex:1}
+#menu{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,5,2,.75);z-index:20}
+#menu .box{background:var(--panel);padding:16px 18px;border-radius:16px;width:min(720px,96vw);max-height:92vh;max-height:92dvh;overflow:auto}
+#menu h2{margin:0 0 4px}#menu h3{margin:12px 0 6px;color:var(--acc)}#menu .note{margin:0 0 8px;font-size:13px;opacity:.85}
+#menu .maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#menu .mp{display:block;text-align:left;border:2px solid transparent;padding:8px 10px}#menu .mp b{display:block}#menu .mp small{display:block;font-size:12px;opacity:.85}
+#menu .mp.on,#menu .tw.on{border-color:var(--acc);background:#5a3a1e}
+#menu label{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:14px}#menu input[type=checkbox]{width:22px;height:22px;accent-color:#ffb347}
+#menu .tws{display:flex;flex-wrap:wrap;gap:6px}#menu .tw{border:2px solid transparent;font-size:13px}
+#menu .row{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:-16px;background:var(--panel);padding:8px 0}#menu .row button{flex:1}
+#mGo{background:var(--acc);color:#2a1606;font-weight:800}
 #over{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,5,2,.75)}
 #over div{background:var(--panel);padding:28px 32px;border-radius:16px;text-align:center;max-width:90vw}
 #over h2{margin:0 0 8px;font-size:32px;line-height:1.05}
@@ -77,6 +87,7 @@ button:disabled{opacity:.45;cursor:default}
   <button id="bQual" class="stat">Nét: Cao</button>
   <button id="bSpeed" class="stat">x1</button>
   <button id="bPause" class="stat">Tạm dừng</button>
+  <button id="bMap" class="stat">Bản đồ</button>
   <button id="bNew" class="stat">Chơi mới</button>
   <button id="bSet" class="stat">Cài đặt</button>
 </div>
@@ -89,6 +100,7 @@ button:disabled{opacity:.45;cursor:default}
   <div class="row"><button id="bUp">Nâng cấp</button><button id="bSell">Bán</button></div>
 </div>
 <div id="set"><div class="box"><h2>Cài đặt chỉ số</h2><p class="note">Thay đổi áp dụng khi bắt đầu ván mới. Bấm "Lưu & chơi ván mới" sẽ xóa ván đang chơi.</p><div id="setBody"></div><div class="row"><button id="sSave">Lưu &amp; chơi ván mới</button><button id="sDef">Khôi phục mặc định</button><button id="sClose">Đóng</button></div></div></div>
+<div id="menu"><div class="box"><h2>Chọn bản đồ &amp; chế độ</h2><p class="note">Mỗi bản đồ và chế độ lưu tiến trình riêng. Đổi bản đồ sẽ tải lại trang.</p><div id="menuBody"></div><div class="row"><button id="mGo">Vào chơi</button><button id="mClose">Đóng</button></div></div></div>
 <div id="over"><div><h2>Căn cứ thất thủ</h2><p id="oText"></p><button id="bAgain">Chơi lại</button></div></div>
 <div id="rot">Xoay ngang điện thoại để dễ chơi hơn<br><button onclick="this.parentNode.remove()" style="margin-top:10px;background:#ffb347;color:#2a1606">Đã hiểu</button></div>
 <script>
@@ -151,8 +163,18 @@ const TOWERS = {
   sung: { icon: '🔫', names: ['Súng lục', 'Tiểu liên', 'Gatling'], cost: 60, dmg: [4, 5, 7], rate: [3, 6, 10], range: [2.1, 2.5, 2.8], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x56606b, pc: 0xffe066 },
   nem:  { icon: '🗡️', names: ['Ném dao', 'Ném kiếm', 'Ném tia sét'], cost: 70, dmg: [22, 38, 55], rate: [0.8, 0.9, 1], range: [2.8, 3.2, 3.5], splash: [0, 0, 0], chain: [1, 1, 3], kind: 'shot', color: 0x7b4f8f, pc: 0xd0d8e0 },
   dien: { icon: '⚡', names: ['Cột điện', 'Trạm điện cao áp', 'Trạm điện siêu cấp'], cost: 90, dmg: [8, 14, 24], rate: [1, 1.1, 1.3], range: [2.1, 2.5, 2.8], splash: [0, 0, 0], chain: [3, 4, 6], kind: 'zap', color: 0x2d6f8f, pc: 0x7fe9ff },
+  den:  { icon: '🏮', names: ['Tháp đèn', 'Tháp đèn', 'Tháp đèn'], cost: 30, dmg: [0, 0, 0], rate: [0, 0, 0], range: [2, 2, 2], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'lamp', color: 0xffcc55, pc: 0xffcc55 },  // bản đồ đêm: không bắn, soi sáng bán kính = tầm (ô)
   xe:   { icon: '🚗', names: ['Xe ôm bom', 'Xe ôm bom cao cấp', 'Xe ôm bom siêu cấp'], cost: 100, dmg: [60, 110, 200], rate: [0.2, 0.2, 0.2], range: [4.2, 4.9, 5.6], splash: [1.5, 1.8, 2.2], chain: [1, 1, 1], kind: 'car', color: 0x8f5a2d, pc: 0xd9442b },
+  // 19/12: thêm 6 dòng tháp có đặc tính riêng (chỉ số đề xuất, cân bằng sau khi chơi thử)
+  bang:  { icon: '❄️', names: ['Tháp băng', 'Tháp tuyết', 'Băng vĩnh cửu'], cost: 70, dmg: [5, 8, 12], rate: [1, 1.1, 1.2], range: [2.5, 2.8, 3.1], splash: [0.8, 1, 1.2], chain: [1, 1, 1], kind: 'bang', color: 0x5fc8ff, pc: 0xbff0ff },
+  lua:   { icon: '🔥', names: ['Súng phun lửa', 'Lửa lớn', 'Hỏa long'], cost: 90, dmg: [6, 10, 16], rate: [4, 4, 5], range: [1.6, 1.8, 2], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'lua', color: 0xc0392b, pc: 0xff8a1a },
+  tia:   { icon: '🎯', names: ['Bắn tỉa', 'Bắn tỉa giỏi', 'Thần xạ'], cost: 120, dmg: [60, 110, 200], rate: [0.4, 0.45, 0.5], range: [5, 5.8, 6.8], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'tia', color: 0x4a5a3a, pc: 0xfff2a0 },
+  trong: { icon: '🥁', names: ['Trống trận', 'Kèn trận', 'Cờ thần'], cost: 100, dmg: [0, 0, 0], rate: [0, 0, 0], range: [1.5, 1.8, 2.1], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'trong', color: 0xc0392b, pc: 0xd9a441 },
+  doc:   { icon: '☠️', names: ['Thùng độc', 'Vạc độc', 'Vạc phù thủy'], cost: 80, dmg: [4, 7, 12], rate: [0.5, 0.5, 0.5], range: [2.8, 3.1, 3.4], splash: [1, 1.2, 1.5], chain: [1, 1, 1], kind: 'doc', color: 0x5fd04a, pc: 0x7bdc3a },
+  mayda: { icon: '🪨', names: ['Máy bắn đá', 'Máy bắn đá lớn', 'Máy bắn đá lửa'], cost: 110, dmg: [50, 90, 160], rate: [0.3, 0.33, 0.36], range: [4.5, 5.2, 6], splash: [1.4, 1.7, 2], chain: [1, 1, 1], kind: 'mayda', color: 0x8b5a2b, pc: 0x9a9488 },
 };
+// đặc tính tháp mới: băng làm chậm (tỉ lệ, giây); lửa đốt (sát thương/giây, giây, nửa góc phun); trống tăng sát thương; độc (giây); máy bắn đá tầm gần không bắn được
+const TSK = { slow: [0.3, 0.4, 0.5], slowT: 2, burn: [4, 6, 10], burnT: 3, flameCone: 0.6, buff: [0.15, 0.25, 0.35], cloudT: 3, minRange: 1.5 };
 // ---- Cài đặt chỉ số người chơi tự chỉnh (lưu trên máy, áp dụng khi bắt đầu ván mới) ----
 const DEF = JSON.parse(JSON.stringify({ CFG, ENEMIES, TOWERS })), CFG_KEY = 'td_cfg';
 (function applyUserCfg() {
@@ -163,19 +185,74 @@ const DEF = JSON.parse(JSON.stringify({ CFG, ENEMIES, TOWERS })), CFG_KEY = 'td_
   for (const t in u.en || {}) if (ENEMIES[t]) for (const k in u.en[t]) if (k in ENEMIES[t]) ENEMIES[t][k] = num(u.en[t][k], ENEMIES[t][k]);
   for (const t in u.tw || {}) if (TOWERS[t]) for (const k in u.tw[t]) if (k in TOWERS[t]) { const v = u.tw[t][k]; TOWERS[t][k] = Array.isArray(v) ? v.map((x, j) => num(x, TOWERS[t][k][j])) : num(v, TOWERS[t][k]); }
 })();
-const COLS = CFG.cols, ROWS = CFG.rows, N = COLS * ROWS;
-const MID = ROWS % 2 ? [(ROWS - 1) / 2] : [ROWS / 2 - 1, ROWS / 2], ENTRY = MID, BASE = MID;  // cổng vào / căn cứ ở giữa cạnh
+// ================= BẢN ĐỒ + CHẾ ĐỘ CHƠI (chọn ở nút "Bản đồ", lưu trên máy; đổi thì tải lại trang) =================
+// ô ghi [cột, hàng]. path = các điểm gấp của đường có sẵn (chế độ Không tường), mỗi cổng 1 đường, đường nhánh được nhập vào đường chính
+const MAPS = {
+  goc:  { name: 'Thung lũng', size: '5x10', desc: 'Bản đồ gốc: 1 cổng, căn cứ bên phải', cols: 10, rows: 5, entries: [[0, 2]], base: [[9, 2]],
+          path: [[[0, 2], [1, 2], [1, 0], [3, 0], [3, 4], [6, 4], [6, 0], [8, 0], [8, 2], [9, 2]]] },
+  hai:  { name: 'Thung lũng 2 cổng', size: '6x12', desc: 'Quái vào từ 2 góc trái, chia đều 2 cổng', cols: 12, rows: 6, entries: [[0, 0], [0, 5]], base: [[11, 2], [11, 3]],
+          path: [[[0, 0], [5, 0], [5, 2], [8, 2], [8, 0], [10, 0], [10, 2], [11, 2]], [[0, 5], [5, 5], [5, 3], [5, 2]]] },
+  da:   { name: 'Bãi đá', size: '6x12', desc: '9 tảng đá có sẵn chắn đường, không xây, không bán', cols: 12, rows: 6, entries: [[0, 2], [0, 3]], base: [[11, 2], [11, 3]],
+          rocks: [[3, 2], [2, 4], [5, 1], [6, 3], [8, 2], [9, 4], [9, 1], [3, 5], [8, 5]],
+          path: [[[0, 2], [1, 2], [1, 0], [4, 0], [4, 5], [7, 5], [7, 0], [10, 0], [10, 2], [11, 2]], [[0, 3], [1, 3], [1, 2]]] },
+  dem:  { name: 'Đêm tối', size: '5x10', desc: 'Tầm bắn mọi tháp giảm 30%. Tháp đèn soi sáng trả tầm bình thường', cols: 10, rows: 5, entries: [[0, 2]], base: [[9, 2]], dark: 0.7,
+          path: [[[0, 2], [1, 2], [1, 0], [3, 0], [3, 4], [6, 4], [6, 0], [8, 0], [8, 2], [9, 2]]] },
+  giua: { name: 'Căn cứ ở giữa', size: '9x9', desc: 'Căn cứ ở tâm, quái đến từ 4 phía', cols: 9, rows: 9, entries: [[4, 0], [8, 4], [4, 8], [0, 4]], base: [[4, 4]],
+          path: [[[4, 0], [4, 1], [2, 1], [2, 3], [3, 3], [3, 4], [4, 4]], [[8, 4], [7, 4], [7, 2], [5, 2], [5, 3], [4, 3], [4, 4]],
+                 [[4, 8], [4, 7], [6, 7], [6, 5], [5, 5], [5, 4], [4, 4]], [[0, 4], [1, 4], [1, 6], [3, 6], [3, 5], [4, 5], [4, 4]]] },
+};
+const MODES = [['gioihan', 'Giới hạn tháp', 'Mỗi ván chỉ dùng 3 dòng tháp chọn trước'], ['khongtuong', 'Không tường', 'Quái đi đường có sẵn, tháp đặt trên các bệ cố định'], ['boss', 'Đua boss', 'Boss mỗi 10 lượt, thưởng gấp 5 tiền 1 lượt thường']];
+let MAPK = 'goc', MODE = {}, PICK = [];
+try { MAPK = localStorage.getItem('td_map') || MAPK; MODE = JSON.parse(localStorage.getItem('td_mode') || '{}') || {}; PICK = JSON.parse(localStorage.getItem('td_pick') || '[]') || []; } catch (e) { }
+if (!MAPS[MAPK]) MAPK = 'goc';
+const MAP = MAPS[MAPK], B3 = !!MODE.khongtuong, DARK = MAP.dark || 0;
+PICK = PICK.filter(k => TOWERS[k] && k !== 'den').slice(0, 3);
+const LIMIT = !!MODE.gioihan && PICK.length === 3;
+const COLS = MAP.cols, ROWS = MAP.rows, N = COLS * ROWS;
+const idx = (c, r) => r * COLS + c;
+const cx = c => c - COLS / 2 + 0.5, cz = r => r - ROWS / 2 + 0.5;
+const ci = i => i % COLS, ri = i => (i / COLS) | 0;
+// hướng từ ô ra ngoài sân (cổng/căn cứ ở cạnh); [0,0] = ở giữa sân
+const outDir = i => ci(i) === 0 ? [-1, 0] : ci(i) === COLS - 1 ? [1, 0] : ri(i) === 0 ? [0, -1] : ri(i) === ROWS - 1 ? [0, 1] : [0, 0];
+const PATH = new Uint8Array(N), ROCK = new Uint8Array(N), SLOT = new Uint8Array(N), MASK0 = new Uint8Array(N);
+for (const way of MAP.path) for (let k = 0; k + 1 < way.length; k++) {
+  let [c, r] = way[k]; const [c2, r2] = way[k + 1];
+  for (;;) { PATH[idx(c, r)] = 1; if (c === c2 && r === r2) break; c += Math.sign(c2 - c); r += Math.sign(r2 - r); }
+}
+for (const [c, r] of MAP.rocks || []) ROCK[idx(c, r)] = 1;
+const BASE = MAP.base.map(([c, r]) => idx(c, r));
+const ENTRY = MAP.entries.map(([c, r]) => idx(c, r)).filter(i => !B3 || PATH[i]);
+const isEntry = i => ENTRY.includes(i) || MAP.entries.some(([c, r]) => idx(c, r) === i);
+const isBase = i => BASE.includes(i);
+for (let i = 0; i < N; i++) MASK0[i] = ROCK[i] || (B3 && !PATH[i]) ? 1 : 0;
+// cổng: gộp các ô cổng liền nhau cùng cạnh thành 1 cổng
+const GATES = [];
+for (const i of ENTRY) { const [ox, oz] = outDir(i), g = GATES.find(g => g.ox === ox && g.oz === oz && g.cells.some(j => Math.abs(ci(j) - ci(i)) + Math.abs(ri(j) - ri(i)) === 1));
+  if (g) g.cells.push(i); else GATES.push({ ox, oz, cells: [i] }); }
+for (const g of GATES) { g.x = g.cells.reduce((a, i) => a + cx(ci(i)), 0) / g.cells.length; g.z = g.cells.reduce((a, i) => a + cz(ri(i)), 0) / g.cells.length; }
+const BASEPOS = { x: BASE.reduce((a, i) => a + cx(ci(i)), 0) / BASE.length, z: BASE.reduce((a, i) => a + cz(ri(i)), 0) / BASE.length, ox: outDir(BASE[0])[0], oz: outDir(BASE[0])[1] };
+// chế độ Không tường: chọn ~12 bệ tháp cố định sát đường (ưu tiên ô phủ được nhiều đoạn đường nhất, các bệ không liền cạnh nhau)
+if (B3) {
+  const cand = [];
+  for (let i = 0; i < N; i++) {
+    if (PATH[i] || ROCK[i] || isEntry(i) || isBase(i)) continue;
+    let adj = false, sc = 0;
+    for (let j = 0; j < N; j++) if (PATH[j]) { const d = Math.hypot(ci(j) - ci(i), ri(j) - ri(i)); if (d < 1.5) adj = true; if (d <= 2.5) sc++; }
+    if (adj) cand.push([sc, i]);
+  }
+  cand.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const out = [];
+  for (const [, i] of cand) { if (out.length >= 12) break; if (out.some(j => Math.abs(ci(j) - ci(i)) + Math.abs(ri(j) - ri(i)) < 2)) continue; out.push(i); }
+  for (const i of out) SLOT[i] = 1;
+}
+const NIGHT = DARK || 1;  // hệ số tầm bắn ban đêm khi tháp không được đèn soi
 
 // ================= TRẠNG THÁI =================
 let S;
-const idx = (c, r) => r * COLS + c;
-const cx = c => c - COLS / 2 + 0.5, cz = r => r - ROWS / 2 + 0.5;
-const isEntry = i => i % COLS === 0 && ENTRY.includes(Math.floor(i / COLS));
-const isBase = i => i % COLS === COLS - 1 && BASE.includes(Math.floor(i / COLS));
 
 function bfs(walls) {
   const d = new Int32Array(N).fill(1e9), q = [];
-  for (const r of BASE) { const i = idx(COLS - 1, r); if (!walls[i]) { d[i] = 0; q.push(i); } }
+  for (const i of BASE) if (!walls[i]) { d[i] = 0; q.push(i); }
   for (let h = 0; h < q.length; h++) {
     const i = q[h], c = i % COLS, r = (i / COLS) | 0;
     const nb = [c > 0 ? i - 1 : -1, c < COLS - 1 ? i + 1 : -1, r > 0 ? i - COLS : -1, r < ROWS - 1 ? i + COLS : -1];
@@ -211,7 +288,8 @@ function fitView() {
   const r = renderer.domElement.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight;
   const tp = document.getElementById('top'), br = document.getElementById('bar');
   const T = Math.min(H * 0.32, tp ? tp.getBoundingClientRect().bottom - r.top : 0) + 4, B = H - Math.min(H * 0.3, br ? r.bottom - br.getBoundingClientRect().top : 0) - 4, L = 4, Rr = W - 4;
-  const pts = []; for (const x of [-COLS / 2 - 1.2, COLS / 2 + 1.3]) for (const z of [-ROWS / 2 - 0.35, ROWS / 2 + 0.35]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
+  const pts = []; const pg = (ox, oz) => BASEPOS.ox === ox && BASEPOS.oz === oz ? 1.3 : GATES.some(g => g.ox === ox && g.oz === oz) ? 1.2 : 0.35;
+  for (const x of [-COLS / 2 - pg(-1, 0), COLS / 2 + pg(1, 0)]) for (const z of [-ROWS / 2 - pg(0, -1), ROWS / 2 + pg(0, 1)]) for (const y of [0, 1.2]) pts.push(new THREE.Vector3(x, y, z));
   const ground = (px, py) => { _f2.set(px / W * 2 - 1, -py / H * 2 + 1); _fr.setFromCamera(_f2, camera); return _fr.ray.intersectPlane(_fp, new THREE.Vector3()) || new THREE.Vector3(); };
   cam.tx = 0; cam.tz = 0; cam.dist = 16;
   for (let it = 0; it < 14; it++) {
@@ -228,10 +306,12 @@ function placeCam() {
   camera.position.set(cam.tx + CAMDIR.x * cam.dist, CAMDIR.y * cam.dist, cam.tz + CAMDIR.z * cam.dist);
   camera.lookAt(cam.tx, 0, cam.tz);
 }
-scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x4f7a2a, 1.25));
+const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x4f7a2a, 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 1.7); sun.position.set(-10, 22, 9); scene.add(sun);
 sun.castShadow = true; sun.shadow.mapSize.set(quality === 'cao' ? 4096 : 2048, quality === 'cao' ? 4096 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -COLS / 2 - 4, right: COLS / 2 + 4, top: ROWS / 2 + 4, bottom: -ROWS / 2 - 4, near: 1, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
+// bản đồ đêm: trời tối xanh, ánh trăng
+if (DARK) { scene.background.setHex(0x141d36); scene.fog.color.setHex(0x141d36); hemi.color.setHex(0x8fa6e0); hemi.groundColor.setHex(0x1a2433); hemi.intensity = 0.6; sun.color.setHex(0xaec4ff); sun.intensity = 0.75; }
 
 const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24), cone: new THREE.ConeGeometry(0.5, 1, 20), sph: new THREE.SphereGeometry(0.5, 24, 16), ico: new THREE.IcosahedronGeometry(0.5, 0), tor: new THREE.TorusGeometry(0.5, 0.07, 8, 32), plane: new THREE.PlaneGeometry(1, 1), cylT: new THREE.CylinderGeometry(0.36, 0.5, 1, 24), cyl8: new THREE.CylinderGeometry(0.5, 0.5, 1, 8), torW: new THREE.TorusGeometry(0.5, 0.13, 10, 32), dish: new THREE.SphereGeometry(0.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), arc: new THREE.TorusGeometry(0.5, 0.035, 8, 32, Math.PI) };
 const MC = {};
@@ -300,7 +380,7 @@ function grassTex(w, h, base, rep) {
 }
 function fieldTex() {
   // sân: cỏ sáng kẻ ô 2 tông xen kẽ, sợi cỏ thưa, đốm hoa nhỏ
-  const w = 4096, h = 2048, cw = w / COLS, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const cw = Math.floor(Math.min(4096 / Math.max(COLS, ROWS), Math.sqrt(4096 * 2048 / N))), w = cw * COLS, h = cw * ROWS, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { g.fillStyle = (r + q) % 2 ? '#bcdc82' : '#b0d276'; g.fillRect(q * cw, r * cw, cw, cw); }
   g.globalAlpha = 0.5;
   for (let k = 0; k < w * h / 1040; k++) { const x = Math.random() * w, y = Math.random() * h; g.strokeStyle = ['#c4e28e', '#9cc664', '#cfe89c'][k % 3]; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-4, 4), y - rnd(8, 16)); g.stroke(); }
@@ -319,7 +399,7 @@ for (const x of [-COLS / 2 - 0.15, COLS / 2 + 0.15]) part('box', 0x9a7a4a, 0.3, 
 
 // đường đất (vẽ theo đường quái đi, đổi khi xây tường)
 const DIRT = new THREE.Color(0xe0bb72), DIRT2 = new THREE.Color(0xb88c4a);
-const DN = N * 4 + 80;
+const DN = N * 4 * Math.max(2, ENTRY.length) + 200;
 const dirtEdge = new THREE.InstancedMesh(G.cyl, new THREE.MeshLambertMaterial({ color: 0xa87a3e }), DN);
 const dirtTop = new THREE.InstancedMesh(G.cyl, new THREE.MeshLambertMaterial({ color: 0xe0bb72 }), DN);
 const dirtDots = new THREE.InstancedMesh(G.ico, new THREE.MeshLambertMaterial({ color: 0xc9a060 }), DN);
@@ -341,7 +421,9 @@ function paintDirt(pts) {
 // cây, bụi, đá, hoa (dùng instancing cho nhẹ)
 const inField = (x, z, pad) => Math.abs(x) < COLS / 2 + pad && Math.abs(z) < ROWS / 2 + pad;
 function scatter(n, pad, test) { const out = []; let guard = 0; while (out.length < n && guard++ < n * 30) { const x = rnd(-46, 46), z = rnd(-30, 30); if (inField(x, z, pad)) continue; if (test && !test(x, z)) continue; out.push([x, z]); } return out; }
-const clearZone = (x, z) => !(Math.abs(z) < 3.5 && Math.abs(x) > COLS / 2 - 1 && Math.abs(x) < COLS / 2 + 9);  // lối vào + căn cứ
+// chừa trống lối vào các cổng + căn cứ (dải rộng 3.5 ô chạy từ mép sân ra ngoài 10 ô)
+const CORR = [...GATES, ...(BASEPOS.ox || BASEPOS.oz ? [BASEPOS] : [])];
+const clearZone = (x, z) => !CORR.some(g => { const t = Math.max(0, Math.min(10, (x - g.x) * g.ox + (z - g.z) * g.oz)); return Math.hypot(x - g.x - g.ox * t, z - g.z - g.oz * t) < 3.5; });
 function instanced(geo, color, list, fn) {
   const m = new THREE.InstancedMesh(G[geo], M(color), list.length); const e = new THREE.Euler();
   list.forEach((it, i) => { const [p, r, s] = fn(it); dm.compose(dv.set(...p), dq.setFromEuler(e.set(0, r, 0)), ds.set(...s)); m.setMatrixAt(i, dm); });
@@ -378,7 +460,7 @@ water.rotation.x = -Math.PI / 2; water.position.set(0, 0.02, -ROWS / 2 - 4.5); s
 for (const z of [-ROWS / 2 - 2.8, -ROWS / 2 - 6.2]) part('box', 0xd9c27a, 140, 0.06, 0.5, 0, 0.02, z, scene);
 const foam = Array.from({ length: 50 }, () => [rnd(-60, 60), -ROWS / 2 - 4.5 + rnd(-1.2, 1.2)]);
 const foamM = instanced('box', 0xe8f8ff, foam, ([x, z]) => [[x, 0.05, z], 0, [rnd(0.4, 1.2), 0.02, 0.08]]);
-const bridge = new THREE.Group(); bridge.position.set(-COLS / 2 - 4, 0, -ROWS / 2 - 4.5); scene.add(bridge);
+const bridge = new THREE.Group(); bridge.position.set((GATES.find(g => g.oz < 0) || { x: -COLS / 2 - 4 }).x, 0, -ROWS / 2 - 4.5); scene.add(bridge);
 for (let k = 0; k < 9; k++) part('box', 0xa0703c, 1.8, 0.1, 0.38, 0, 0.18 + Math.sin(k / 8 * Math.PI) * 0.25, -1.8 + k * 0.45, bridge);
 for (const x of [-0.85, 0.85]) part('box', 0x7a4a26, 0.08, 0.08, 4, x, 0.65, 0, bridge);
 // lối vào: cổng địa ngục (đá đen, sừng, đầu lâu, cổng lửa đỏ cuộn xoáy, nền cháy xém)
@@ -446,19 +528,55 @@ function hut(x, z, r) {
   inkMerge(h, null, 1.03);
 }
 inkMerge(baseG, { flag }, 1.03); inkMerge(gate, { portal }, 1.04);
+// ---- đặt cổng + căn cứ theo bản đồ đang chọn ----
+const GATE_OFF = cx(0) - gate.position.x, GATE_ROT = gate.rotation.y, gatePortal = gate.children.indexOf(portal);
+const gates = GATES.map((G0, k) => {
+  const g = k ? gate.clone() : gate; if (k) scene.add(g);
+  g.position.set(G0.x + G0.ox * GATE_OFF, 0, G0.z + G0.oz * GATE_OFF); g.rotation.y = Math.atan2(G0.oz, -G0.ox) + GATE_ROT;
+  return g;
+});
+// cổng nhân bản: cổng lửa quay theo cổng mẫu
+function syncGates() { for (const g of gates) if (g !== gate) { const p = g.children[gatePortal]; if (!p) continue; p.scale.copy(portal.scale); p.children.forEach((c, k) => c.rotation.copy(portal.children[k].rotation)); } }
+if (BASEPOS.ox || BASEPOS.oz) {
+  const off = baseG.position.x - cx(COLS - 1), rot = baseG.rotation.y;
+  baseG.position.set(BASEPOS.x + BASEPOS.ox * off, 0, BASEPOS.z + BASEPOS.oz * off); baseG.rotation.y = Math.atan2(-BASEPOS.oz, BASEPOS.ox) + rot;
+} else {
+  // căn cứ ở giữa sân (gọn trong 1 ô): tháp chính tròn + 4 tháp góc, cửa 4 phía
+  baseG.clear(); baseG.rotation.y = 0; baseG.position.set(BASEPOS.x, 0, BASEPOS.z);
+  const k0 = new THREE.Group(); k0.scale.setScalar(0.36 / BS); baseG.add(k0);
+  part('box', 0xb8b0a0, 2.0, 1.4, 2.0, 0, 0.7, 0, k0);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; part('box', 0x6a4a2a, 0.9, 1.0, 0.1, Math.sin(a) * 1.01, 0.5, Math.cos(a) * 1.01, k0).rotation.y = a; }
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { part('cyl8', 0xa89f8e, 0.7, 2.0, 0.7, x, 1.0, z, k0); part('cone', 0x2f6fd0, 0.95, 0.8, 0.95, x, 2.4, z, k0); }
+  part('cyl8', 0xa89f8e, 1.3, 3.2, 1.3, 0, 1.6, 0, k0); part('cone', 0x2f6fd0, 1.7, 1.4, 1.7, 0, 3.9, 0, k0);
+  part('cyl', 0x3b2a1a, 0.08, 1.4, 0.08, 0, 4.9, 0, k0); part('box', 0x2f6fd0, 0.05, 0.5, 0.8, 0, 5.3, 0.4, k0);
+  inkMerge(k0, null, 1.03);
+}
 // gộp các khối cảnh tĩnh đặt thẳng vào scene (đồi, viền đá...) thành 1 lưới, không thêm viền
 { const deco = new THREE.Group(), mv = scene.children.filter(o => o.isMesh && o.material.isMeshToonMaterial && o.material.emissive.getHex() === 0 && !o.material.transparent && !o.isInstancedMesh && !o.children.length);
   for (const o of mv) { scene.remove(o); deco.add(o); } scene.add(deco); inkMerge(deco, null, 1.0); deco.traverse(o => { if (o.userData.merged && o.material === LINE) o.visible = false; }); }
-for (const [x, z, r] of [[COLS / 2 + 4, -4, 0.3], [COLS / 2 + 5.5, -2, -0.4], [COLS / 2 + 4.2, 4, 2.6], [COLS / 2 + 6.2, 2.2, 3.4], [COLS / 2 + 7.5, -0.3, 1.6], [-COLS / 2 - 5, 5, 0.8], [-COLS / 2 - 5.5, -5, 2.2]]) hut(x, z, r);
+for (const [x, z, r] of [[COLS / 2 + 4, -4, 0.3], [COLS / 2 + 5.5, -2, -0.4], [COLS / 2 + 4.2, 4, 2.6], [COLS / 2 + 6.2, 2.2, 3.4], [COLS / 2 + 7.5, -0.3, 1.6], [-COLS / 2 - 5, 5, 0.8], [-COLS / 2 - 5.5, -5, 2.2]].filter(([x, z]) => !GATES.some(g => { const t = Math.max(0, Math.min(10, (x - g.x) * g.ox + (z - g.z) * g.oz)); return Math.hypot(x - g.x - g.ox * t, z - g.z - g.oz * t) < 2.5; }))) hut(x, z, r);  // bỏ nhà chắn lối các cổng
 for (let k = 0; k < 12; k++) part('box', 0x8b5a2b, 0.06, 0.32, 0.06, COLS / 2 + 3 + k * 0.4, 0.16, 5.5, scene);
 part('box', 0x8b5a2b, 4.6, 0.05, 0.05, COLS / 2 + 5.2, 0.26, 5.5, scene);
+
+// tảng đá có sẵn (bản đồ Bãi đá) và bệ tháp cố định (chế độ Không tường): dựng 1 lần, chọn ô được
+const PICKS = [];
+function rockModel(i) {
+  const g = new THREE.Group(); g.position.set(cx(ci(i)), 0, cz(ri(i))); g.rotation.y = rnd(0, 6); g.userData.cell = i;
+  part('ico', 0x8d8a82, 0.95, 0.75, 0.85, 0, 0.3, 0, g).rotation.set(rnd(-0.3, 0.3), rnd(0, 3), 0);
+  part('ico', 0x7a776f, 0.55, 0.5, 0.5, 0.25, 0.55, -0.1, g).rotation.y = rnd(0, 3);
+  part('ico', 0x9c988e, 0.4, 0.3, 0.4, -0.3, 0.15, 0.3, g).rotation.y = rnd(0, 3);
+  part('ico', 0x6cb83c, 0.35, 0.12, 0.3, 0.05, 0.7, 0.05, g);
+  scene.add(inkMerge(g, null, 1.04)); PICKS.push(g);
+}
+for (let i = 0; i < N; i++) if (ROCK[i]) rockModel(i);
+for (let i = 0; i < N; i++) if (SLOT[i]) { const g = wallModel(); g.position.set(cx(ci(i)), 0, cz(ri(i))); g.userData.cell = i; scene.add(g); PICKS.push(g); }
 
 // Ô hiển thị khi rê chuột / đường đi
 const ghost = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ color: 0x7bd88f, transparent: true, opacity: 0.4 }));
 ghost.scale.set(0.96, 0.62, 0.96); ghost.visible = false; scene.add(ghost);
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.visible = false; scene.add(ring);
-const pathLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffe0a0, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: 0.7 }));
+const pathLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffe0a0, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: 0.7 }));
 pathLine.visible = false; scene.add(pathLine);
 
 // ---------- mô hình quái ----------
@@ -776,10 +894,11 @@ function animEnemy(e, t, dt) {
 // chiều cao bệ tháp; pháo phòng không đặt trên ụ bê tông thấp để chân càng tì xuống nền
 const TS = 0.74; // tỉ lệ thu nhỏ cả cụm tháp cho vừa 1 ô
 const pedH = (type, lv) => type === 'phao' && lv === 1 ? 0.14 : [0.36, 0.46, 0.56][lv];
+const NEWTW = ['bang', 'lua', 'tia', 'trong', 'doc', 'mayda'];
 function towerModel(type, lv) {
   const g = new THREE.Group(), h = pedH(type, lv);
   blob(g, 1.3, 0.01);
-  const ped = { cung: 0x8a6a48, phao: 0x7d7466, sung: 0x6b6f5a, nem: 0x6e6276, dien: 0x707a80, xe: 0x7a6650 }[type];
+  const ped = { cung: 0x8a6a48, phao: 0x7d7466, sung: 0x6b6f5a, nem: 0x6e6276, dien: 0x707a80, xe: 0x7a6650, den: 0x5a5048 }[type];
   if (type === 'cung') {
     // chân tháp cung: thân đá tối thuôn, xếp khối, 4 chân chống chéo xuống tường
     const st = 0x4a4e56, st2 = 0x3a3d44;
@@ -821,7 +940,7 @@ function towerModel(type, lv) {
     part('cyl8', 0x8a8a84, 1.0, h, 1.0, 0, h / 2, 0, g); part('cyl8', 0x74746e, 1.04, 0.04, 1.04, 0, 0.02, 0, g);
     part('cyl8', 0x6b6b66, 0.5, 0.02, 0.5, 0, h + 0.005, 0, g);
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; part('cyl', 0x3a3a3a, 0.04, 0.03, 0.04, Math.sin(a) * 0.42, h + 0.01, Math.cos(a) * 0.42, g); }
-  } else if (type === 'sung' || type === 'xe' || type === 'phao') {
+  } else if (type === 'sung' || type === 'xe' || type === 'phao' || NEWTW.includes(type)) {
     // đế chung kiểu hoạt hình: lõi đá, 2 vòng đá cuội nổi, mặt sàn ván gỗ; cấp 3 có góc bọc vàng
     const st = [0xb0aa9c, 0x9b9488, 0xa49d90];
     part('cyl8', 0x8f887b, 0.8, h, 0.8, 0, h / 2, 0, g);
@@ -833,7 +952,7 @@ function towerModel(type, lv) {
   if (lv >= 1 && type !== 'nem' && !(type === 'phao' && lv === 1)) part('tor', lv === 2 ? 0xffcc33 : 0xd8d8d8, 0.8, 0.8, 0.8, 0, h, 0, g, lv === 2 ? 0x664400 : 0).rotation.x = Math.PI / 2;
   const head = new THREE.Group(); head.position.y = h; g.add(head);
   const A = { head };
-  ({ cung: cungModel, phao: phaoModel, sung: sungModel, nem: nemModel, dien: dienModel, xe: xeModel })[type](head, lv, A);
+  ({ cung: cungModel, phao: phaoModel, sung: sungModel, nem: nemModel, dien: dienModel, xe: xeModel, den: denModel , bang: bangModel, lua: luaModel, tia: tiaModel, trong: trongModel, doc: docModel, mayda: daModel })[type](head, lv, A);
   return { g, A };
 }
 const grp = (par, x = 0, y = 0, z = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); par.add(p); return p; };
@@ -884,6 +1003,129 @@ function cungModel(head, lv, A) {
     P('cyl', 0x5a3a1a, 0.03, 0.75, 0.03, -0.36, 0.55, -0.32); A.flag = P('box', 0xc0392b, 0.02, 0.2, 0.3, -0.36, 0.8, -0.18);
   }
   A.muzzle = 0.45 * S;
+}
+function bangModel(head, lv, A) {
+  // Dòng băng: pha lê băng trên trụ, cấp càng cao pha lê càng to, có vòng tuyết xoay
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  const ice = [0x9fe8ff, 0x7fd8ff, 0x5fc8ff][lv], snow = 0xf4fbff, st = [0x8a6a48, 0x8a9aa8, 0x5a6a80][lv];
+  P('cyl8', st, 0.5, 0.18, 0.5, 0, 0.09, 0); P('cyl8', snow, 0.54, 0.06, 0.54, 0, 0.19, 0);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; P('cone', ice, 0.1, 0.22, 0.1, Math.sin(a) * 0.22, 0.28, Math.cos(a) * 0.22, null, 0x113344).rotation.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5); }
+  const c = grp(head, 0, 0.55 + lv * 0.08, 0); A.crys = c; const S = [0.8, 1, 1.25][lv];
+  P('cone', ice, 0.3 * S, 0.5 * S, 0.3 * S, 0, 0.18 * S, 0, c, 0x1a4a66); const lo = P('cone', ice, 0.3 * S, 0.3 * S, 0.3 * S, 0, -0.14 * S, 0, c, 0x1a4a66); lo.rotation.x = Math.PI;
+  for (const [x, r] of [[-0.16, 0.6], [0.16, -0.6]]) { const s2 = P('cone', ice, 0.14 * S, 0.3 * S, 0.14 * S, x * S, 0.02, 0.02, c, 0x1a4a66); s2.rotation.z = r; }
+  if (lv >= 1) { A.halo = grp(head, 0, 0.55 + lv * 0.08, 0); P('tor', snow, 0.7 * S, 0.7 * S, 0.7 * S, 0, 0, 0, A.halo, 0x334455).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P('ico', snow, 0.08, 0.08, 0.08, Math.sin(a) * 0.35 * S, 0, Math.cos(a) * 0.35 * S, A.halo, 0x334455); } }
+  if (lv === 2) { for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; P('cone', 0xd9a441, 0.08, 0.3, 0.08, Math.sin(a) * 0.3, 0.3, Math.cos(a) * 0.3, null, 0x332200); } P('sph', 0xffffff, 0.12, 0.12, 0.12, 0, 0.1, 0, c, 0x88ccff); }
+  A.muzzle = 0.1;
+}
+function luaModel(head, lv, A) {
+  // Dòng lửa: bình nhiên liệu + vòi phun; cấp 3 là đầu rồng phun lửa
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  const iron = 0x4a4f56, red = 0xc0392b;
+  if (lv < 2) {
+    const n = lv + 1;
+    for (let k = 0; k < n; k++) { const x = n === 1 ? 0 : (k - 0.5) * 0.28; P('cyl', red, 0.24, 0.42, 0.24, x, 0.24, -0.14); P('dish', red, 0.24, 0.12, 0.24, x, 0.45, -0.14); P('cyl', 0xd9a441, 0.25, 0.03, 0.25, x, 0.3, -0.14, null, 0x332200); P('cyl', iron, 0.05, 0.08, 0.05, x, 0.52, -0.14); }
+    const rc = grp(head, 0, 0.3, 0.05); A.recoil = rc;
+    P('box', iron, 0.18, 0.16, 0.24, 0, 0, 0, rc); P('cyl', iron, 0.1 + lv * 0.03, 0.42 + lv * 0.1, 0.1 + lv * 0.03, 0, 0.02, 0.3, rc).rotation.x = Math.PI / 2;
+    P('cyl', 0x2a2a2a, 0.15 + lv * 0.04, 0.08, 0.15 + lv * 0.04, 0, 0.02, 0.52 + lv * 0.05, rc).rotation.x = Math.PI / 2;
+    P('sph', 0xff8a1a, 0.08, 0.08, 0.08, 0, -0.06, 0.5 + lv * 0.05, rc, 0xff5500);
+    P('tor', 0x2a2a2a, 0.2, 0.2, 0.3, 0, 0.1, -0.1, rc).rotation.y = Math.PI / 2;
+    if (lv === 1) for (const x of [-0.12, 0.12]) P('box', 0xd9a441, 0.03, 0.18, 0.03, x, 0.05, 0.12, rc, 0x332200);
+    A.muzzle = 0.55 + lv * 0.05;
+  } else {
+    const rc = grp(head, 0, 0.38, 0); A.recoil = rc; const sc = 0x8a2a1a, bel = 0xf0b040;
+    P('sph', sc, 0.5, 0.42, 0.56, 0, -0.04, -0.12, rc);
+    P('box', sc, 0.34, 0.2, 0.42, 0, 0.02, 0.3, rc); const jaw = P('box', bel, 0.3, 0.07, 0.38, 0, -0.12, 0.3, rc); jaw.rotation.x = 0.25;
+    for (let k = 0; k < 3; k++) for (const x of [-0.12, 0.12]) P('cone', 0xffffff, 0.04, 0.07, 0.04, x, -0.06, 0.2 + k * 0.1, rc).rotation.x = Math.PI;
+    for (const x of [-0.1, 0.1]) { P('sph', 0xffee66, 0.09, 0.07, 0.06, x, 0.12, 0.2, rc, 0xaa6600); P('cone', 0xe8d8b0, 0.07, 0.3, 0.07, x * 1.3, 0.26, -0.05, rc).rotation.x = -0.9; }
+    for (let k = 0; k < 4; k++) P('cone', bel, 0.06, 0.14, 0.06, 0, 0.18 - k * 0.02, 0.05 - k * 0.12, rc).rotation.x = -0.5;
+    P('sph', 0xff8a1a, 0.1, 0.08, 0.08, 0, -0.04, 0.52, rc, 0xff5500);
+    for (const s of [-1, 1]) { const w = P('box', sc, 0.03, 0.26, 0.4, s * 0.3, 0.05, -0.2, rc); w.rotation.z = -s * 0.7; }
+    A.muzzle = 0.55;
+  }
+}
+function tiaModel(head, lv, A) {
+  // Dòng bắn tỉa: lính nằm sau súng trường nòng dài có ống ngắm, chân chống 2 càng
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  const cl = [0x5a7a3a, 0x4a5a3a, 0x2a2e36][lv], sk = 0xf2c9a0, gun = lv === 2 ? 0x2a2a2a : 0x3a3a3a, wood = 0x8b5a2b;
+  for (let k = 0; k < 5; k++) { const a = -0.9 + k * 0.45; P('sph', 0xd8c08a, 0.22, 0.12, 0.14, Math.sin(a) * 0.34, 0.06, Math.cos(a) * 0.34 - 0.04).rotation.y = a + Math.PI / 2; }
+  if (lv >= 1) P('box', 0x5a6a3a, 0.7, 0.03, 0.6, 0, 0.42, -0.08, null).rotation.x = 0.1;
+  if (lv >= 1) for (const [x, z] of [[-0.32, 0.18], [0.32, 0.18], [-0.32, -0.32], [0.32, -0.32]]) P('box', 0x6b4423, 0.04, 0.42, 0.04, x, 0.21, z);
+  const man = grp(head, 0, 0.08, -0.12);
+  P('box', cl, 0.24, 0.14, 0.42, 0, 0.06, -0.05, man); for (const x of [-0.07, 0.07]) P('box', cl - 0x101010, 0.09, 0.08, 0.26, x, 0.04, -0.36, man);
+  P('sph', sk, 0.22, 0.2, 0.22, 0, 0.16, 0.2, man); P('dish', lv === 2 ? 0x1a1a1a : 0x55702e, 0.26, 0.14, 0.26, 0, 0.2, 0.19, man);
+  if (lv === 2) P('box', 0xff2a1a, 0.04, 0.03, 0.02, 0.05, 0.17, 0.31, man, 0xaa1100);
+  const rc = grp(head, 0.04, 0.24, 0.1); A.recoil = rc; const L = [0.75, 0.9, 1.05][lv];
+  P('box', wood, 0.07, 0.09, 0.3, 0, -0.02, -0.08, rc); P('box', gun, 0.06, 0.07, 0.25, 0, 0, 0.18, rc);
+  P('cyl', gun, 0.035, L, 0.035, 0, 0.01, 0.3 + L / 2, rc).rotation.x = Math.PI / 2;
+  P('cyl', 0x1a1a1a, 0.06, 0.08, 0.06, 0, 0.01, 0.3 + L, rc).rotation.x = Math.PI / 2;
+  P('cyl', lv === 2 ? 0xd9a441 : 0x222222, 0.06 + lv * 0.01, 0.26 + lv * 0.04, 0.06 + lv * 0.01, 0, 0.08, 0.15, rc, lv === 2 ? 0x332200 : 0).rotation.x = Math.PI / 2;
+  for (const x of [-0.06, 0.06]) { const b = P('cyl', 0x2a2a2a, 0.02, 0.24, 0.02, x, -0.1, 0.45, rc); b.rotation.z = x * 4; }
+  if (lv === 2) P('box', 0xff2a1a, 0.01, 0.01, 1.2, 0, 0.01, 0.3 + L + 0.6, rc, 0xff0000);
+  A.muzzle = 0.4 + L;
+}
+function trongModel(head, lv, A) {
+  // Dòng hỗ trợ: trống trận > kèn trận > cờ thần; không bắn, tăng sát thương tháp quanh
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  const wood = 0x8b5a2b, red = 0xc0392b, gold = 0xd9a441, skin = 0xf3e3c0;
+  if (lv === 0) {
+    const d = grp(head, 0, 0.3, 0); A.drum = d;
+    P('cyl', red, 0.5, 0.4, 0.5, 0, 0, 0, d); P('cyl', skin, 0.46, 0.02, 0.46, 0, 0.21, 0, d); P('cyl', skin, 0.46, 0.02, 0.46, 0, -0.21, 0, d);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; P('box', gold, 0.02, 0.4, 0.02, Math.sin(a) * 0.25, 0, Math.cos(a) * 0.25, d, 0x332200).rotation.z = k % 2 ? 0.3 : -0.3; }
+    for (const s of [-1, 1]) { const st = P('cyl', wood, 0.04, 0.36, 0.04, s * 0.14, 0.32, 0.04, d); st.rotation.z = s * 0.5; P('sph', 0xf0e6d0, 0.08, 0.08, 0.08, s * 0.22, 0.48, 0.04, d); }
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; P('box', wood, 0.05, 0.3, 0.05, Math.sin(a) * 0.24, 0.0, Math.cos(a) * 0.24).rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); }
+  } else if (lv === 1) {
+    P('cyl', red, 0.42, 0.3, 0.42, -0.16, 0.2, -0.1); P('cyl', skin, 0.38, 0.02, 0.38, -0.16, 0.36, -0.1);
+    P('box', wood, 0.06, 0.5, 0.06, 0.16, 0.25, 0); const h = grp(head, 0.16, 0.5, 0.02); A.drum = h;
+    P('cyl', gold, 0.06, 0.3, 0.06, 0, 0, 0, h, 0x332200).rotation.x = Math.PI / 2;
+    const bell = P('cone', gold, 0.3, 0.32, 0.3, 0, 0.0, 0.3, h, 0x332200); bell.rotation.x = -Math.PI / 2;
+    P('tor', gold, 0.15, 0.15, 0.3, 0, 0.06, -0.08, h, 0x332200).rotation.y = Math.PI / 2;
+    P('box', red, 0.02, 0.14, 0.16, 0.02, -0.12, 0.05, h);
+  } else {
+    P('cyl', 0x5a3a1a, 0.06, 1.2, 0.06, 0, 0.6, -0.1); P('sph', gold, 0.1, 0.1, 0.1, 0, 1.22, -0.1, null, 0x553300);
+    A.flag = grp(head, 0, 1.0, -0.1); P('box', 0x2a3a8a, 0.02, 0.42, 0.5, 0, 0, 0.26, A.flag);
+    P('cyl', gold, 0.22, 0.02, 0.22, 0.015, 0, 0.26, A.flag, 0x553300).rotation.z = Math.PI / 2; P('cone', gold, 0.08, 0.14, 0.02, 0.02, 0.0, 0.26, A.flag, 0x553300);
+    for (let k = 0; k < 3; k++) P('cone', 0x2a3a8a, 0.1, 0.12, 0.02, 0, -0.26, 0.08 + k * 0.17, A.flag).rotation.x = Math.PI;
+    P('cyl', red, 0.36, 0.26, 0.36, 0.2, 0.15, 0.15); P('cyl', skin, 0.32, 0.02, 0.32, 0.2, 0.29, 0.15);
+    A.halo = grp(head, 0, 0.06, 0); P('tor', gold, 1.1, 1.1, 0.4, 0, 0, 0, A.halo, 0x664400).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2; P('sph', 0xffe08a, 0.08, 0.08, 0.08, Math.sin(a) * 0.55, 0, Math.cos(a) * 0.55, A.halo, 0x886600); }
+  }
+  A.muzzle = 0.3;
+}
+function docModel(head, lv, A) {
+  // Dòng độc: thùng > vạc sắt > vạc phù thủy, nước độc xanh sủi bọt, ném bình độc tạo đám mây
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  const goo = [0x7bdc3a, 0x5fd04a, 0xa04ad0][lv], gooE = [0x225500, 0x1a5510, 0x330066][lv];
+  if (lv === 0) { P('cyl', 0x8b5a2b, 0.5, 0.44, 0.5, 0, 0.22, 0); for (const y of [0.08, 0.36]) P('cyl', 0x4a4f56, 0.52, 0.04, 0.52, 0, y, 0); P('cyl', goo, 0.44, 0.03, 0.44, 0, 0.44, 0, null, gooE); }
+  else {
+    const S = lv === 1 ? 1 : 1.2, pot = lv === 1 ? 0x3a3d44 : 0x2a2030;
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; P('box', pot, 0.06, 0.2, 0.06, Math.sin(a) * 0.22 * S, 0.1, Math.cos(a) * 0.22 * S); }
+    P('sph', pot, 0.62 * S, 0.5 * S, 0.62 * S, 0, 0.36, 0); P('tor', pot, 0.56 * S, 0.56 * S, 0.5, 0, 0.36 + 0.2 * S, 0).rotation.x = Math.PI / 2;
+    P('cyl', goo, 0.5 * S, 0.03, 0.5 * S, 0, 0.36 + 0.18 * S, 0, null, gooE);
+    if (lv === 1) { P('sph', 0xf2ead2, 0.16, 0.15, 0.14, 0, 0.36, 0.3); for (const x of [-0.035, 0.035]) P('sph', 0x1a1a1a, 0.05, 0.05, 0.02, x, 0.38, 0.37); }
+    if (lv === 2) { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; P('box', 0xd070ff, 0.06, 0.1, 0.02, Math.sin(a) * 0.37, 0.36, Math.cos(a) * 0.37, null, 0x6a1a9a).rotation.y = a; }
+      for (const x of [-0.3, 0.3]) { P('cyl', 0x5a3a1a, 0.04, 0.7, 0.04, x, 0.35, -0.2); } P('box', 0x5a3a1a, 0.66, 0.04, 0.04, 0, 0.7, -0.2); P('cyl', 0x888888, 0.01, 0.2, 0.01, 0, 0.6, -0.2); }
+  }
+  A.bub = []; const top = lv === 0 ? 0.46 : 0.38 + 0.2 * (lv === 1 ? 1 : 1.2);
+  for (let k = 0; k < 4; k++) { const b = P('sph', goo, 0.1, 0.1, 0.1, Math.sin(k * 1.7) * 0.13, top, Math.cos(k * 1.7) * 0.13, null, gooE); b.userData.y0 = top; A.bub.push(b); }
+  const arm = grp(head, 0.26, top - 0.05, 0); A.ladle = arm; P('cyl', 0x6b4423, 0.03, 0.5, 0.03, -0.12, 0.12, 0, arm).rotation.z = 0.6;
+  A.muzzle = 0.2;
+}
+function daModel(head, lv, A) {
+  // Dòng máy bắn đá: khung gỗ, cần bắn có gầu đá, đối trọng; cấp 3 bắn cầu lửa
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  const wood = [0x9c6b3c, 0x8b5a2b, 0x6b4423][lv], iron = 0x5a5f66, gold = 0xd9a441, S = [0.85, 1, 1.15][lv];
+  for (const x of [-0.24, 0.24]) { P('box', wood, 0.08, 0.08, 0.8 * S, x * S, 0.06, 0); const u = P('box', wood, 0.07, 0.5 * S, 0.07, x * S, 0.3 * S, -0.05); u.rotation.x = 0.15; const u2 = P('box', wood, 0.07, 0.5 * S, 0.07, x * S, 0.28 * S, 0.15); u2.rotation.x = -0.35;
+    for (const z of [-0.3, 0.3]) P('cyl', lv === 2 ? gold : 0x5a3a1a, 0.18, 0.05, 0.18, x * S * 1.25, 0.08, z * S, null, lv === 2 ? 0x332200 : 0).rotation.z = Math.PI / 2; }
+  P('box', wood, 0.56 * S, 0.06, 0.06, 0, 0.52 * S, 0.02); P('box', wood, 0.56 * S, 0.06, 0.08, 0, 0.06, 0.38 * S);
+  const arm = grp(head, 0, 0.52 * S, 0.02); A.arm = arm;
+  P('box', wood, 0.07, 0.07, 0.9 * S, 0, 0, -0.15 * S, arm);
+  P('box', iron, 0.22 * S, 0.22 * S, 0.22 * S, 0, -0.08, 0.28 * S, arm);
+  const cup = P('dish', iron, 0.22, 0.12, 0.22, 0, 0.04, -0.58 * S, arm); cup.rotation.x = Math.PI;
+  P('ico', lv === 2 ? 0xff6a1a : 0x9a9488, 0.16, 0.16, 0.16, 0, 0.06, -0.58 * S, arm, lv === 2 ? 0xaa3300 : 0);
+  if (lv >= 1) for (const x of [-0.08, 0.08]) P('box', iron, 0.02, 0.09, 0.09, x, 0, 0.0, arm);
+  if (lv === 2) { P('cyl', 0x5a3a1a, 0.03, 0.6, 0.03, -0.3, 0.6, -0.3); A.flag = P('box', 0xc0392b, 0.02, 0.18, 0.26, -0.3, 0.82, -0.17); }
+  A.muzzle = 0.1;
 }
 function sungModel(head, lv, A) {
   const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
@@ -1129,6 +1371,15 @@ function phaoModel(head, lv, A) {
     A.muzzle = 0.5;
   }
 }
+function denModel(head, lv, A) {
+  // tháp đèn: cột gỗ, đèn lồng phát sáng, vầng sáng vàng trên mặt đất (bán kính = vùng soi)
+  const P = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || head, e);
+  P('cyl', 0x6b4423, 0.09, 0.9, 0.09, 0, 0.45, 0); P('box', 0x6b4423, 0.36, 0.05, 0.05, 0.12, 0.86, 0);
+  P('box', 0x3a2a1a, 0.2, 0.04, 0.2, 0.26, 0.8, 0); P('cone', 0x3a2a1a, 0.24, 0.12, 0.24, 0.26, 0.86, 0);
+  A.lamp = P('box', 0xffd56a, 0.16, 0.18, 0.16, 0.26, 0.68, 0, null, 0xffaa22);
+  const r = TOWERS.den.range[0], pool = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = -0.6 - pedH('den', lv) + 0.03; head.add(pool);
+}
 function carModel(lv) {
   const c = new THREE.Group(), col = [0xd9442b, 0x2b6fd9, 0x2a2a2a][lv], P = (geo, cl, sx, sy, sz, x, y, z, e) => part(geo, cl, sx, sy, sz, x, y, z, c, e);
   P('box', col, 0.3, 0.12, 0.44, 0, 0.11, 0); P('box', col, 0.26, 0.1, 0.18, 0, 0.21, -0.06); P('box', 0x99ccee, 0.24, 0.08, 0.02, 0, 0.22, 0.035);
@@ -1220,17 +1471,17 @@ const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, 
 
 // ================= LOGIC GAME =================
 function newGame() {
-  if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) scene.remove(t.g); }
+  if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) scene.remove(t.g); }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0 };
-  S.dist = bfs(S.walls); drawPath(); setTool('wall'); select(null); ui(); $('over').style.display = 'none';
+  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); $('over').style.display = 'none';
 }
-const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
+const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] || MASK0[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
 function canWall(i) {
-  if (S.walls[i] || isEntry(i) || isBase(i)) return false;
+  if (B3 || S.walls[i] || ROCK[i] || isEntry(i) || isBase(i)) return false;
   for (const e of S.enemies) if (e.cur === i || e.tc === i) return false;
   const d = bfs(wallMask(i));
-  for (const r of ENTRY) if (d[idx(0, r)] >= 1e9) return false;
+  for (const j of ENTRY) if (d[j] >= 1e9) return false;
   for (const e of S.enemies) if (e.cur >= 0 && d[e.cur] >= 1e9) return false;
   return true;
 }
@@ -1242,25 +1493,34 @@ function placeWall(i) {
 function removeWall(i) { scene.remove(S.walls[i]); freeMerged(S.walls[i]); S.walls[i] = null; S.dist = bfs(wallMask()); drawPath(); }
 function placeTower(i, type) {
   const t = { type, lv: 0, i, cd: 0, spent: TOWERS[type].cost, x: cx(i % COLS), z: cz((i / COLS) | 0), carOut: false };
-  S.money -= TOWERS[type].cost; buildTowerMesh(t); S.towers.push(t); S.towerAt[i] = t; return t;
+  S.money -= TOWERS[type].cost; buildTowerMesh(t); S.towers.push(t); S.towerAt[i] = t; relight(); return t;
 }
 function buildTowerMesh(t) {
   if (t.g) { scene.remove(t.g); freeMerged(t.g); }
   const { g, A } = towerModel(t.type, t.lv); g.position.set(t.x, 0.62, t.z); g.userData.cell = t.i; t.g = inkMerge(g, A); t.A = A; scene.add(g); t.pop = 0; g.scale.setScalar(0.01);
   if (t.A.car) t.A.car.visible = !t.carOut;
 }
-const upPrice = t => t.lv < 2 ? Math.round(TOWERS[t.type].cost * CFG.upCost[t.lv]) : 0;
+const upPrice = t => t.lv < 2 && t.type !== 'den' ? Math.round(TOWERS[t.type].cost * CFG.upCost[t.lv]) : 0;
 function upgrade(t) { const p = upPrice(t); if (!p || S.money < p) return; S.money -= p; t.spent += p; t.lv++; buildTowerMesh(t); burst(t.x, 1, t.z, 0xffcc33, 16, 3, 0.7, 0.1, 9, 0x664400); wave(t.x, t.z, 1.2, 0xffcc33); floatText(t.x, 2, t.z, 'Cấp ' + (t.lv + 1), '#ffe08a'); ui(); select(t); }
-function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; ui(); }
+function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; relight(); ui(); }
+// bản đồ đêm: tháp nằm trong vùng soi của tháp đèn thì bắn đủ tầm
+function relight() { const R = TOWERS.den.range[0] + 0.01; for (const t of S.towers) t.lit = S.towers.some(o => o.type === 'den' && Math.hypot(o.x - t.x, o.z - t.z) <= R); }
+const rng = t => TOWERS[t.type].range[t.lv] * (DARK && !t.lit ? NIGHT : 1);
 
 function drawPath() {
-  const pts = []; let i = idx(0, ENTRY[ENTRY.length - 1]);
-  pts.push(new THREE.Vector3(-COLS / 2 - 1, 0.08, cz(ENTRY[ENTRY.length - 1])));
-  for (let k = 0; k < N && S.dist[i] > 0 && S.dist[i] < 1e9; k++) { pts.push(new THREE.Vector3(cx(i % COLS), 0.08, cz((i / COLS) | 0))); i = nextCell(i); }
-  pts.push(new THREE.Vector3(cx(i % COLS), 0.08, cz((i / COLS) | 0)), new THREE.Vector3(COLS / 2 + 0.5, 0.08, cz((i / COLS) | 0)));
-  pathLine.geometry.dispose(); pathLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
-  const dense = []; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], n = Math.max(1, Math.round(a.distanceTo(b) / 0.25)); for (let q = 0; q < n; q++) dense.push(a.clone().lerp(b, q / n)); } dense.push(pts[pts.length - 1]);
-  
+  // đường đất từ mọi cổng tới căn cứ (đổi khi xây tường)
+  const seg = [], dense = [], seen = new Set();
+  for (const en of ENTRY) {
+    const [ox, oz] = outDir(en), pts = [new THREE.Vector3(cx(ci(en)) + ox * 1.5, 0.08, cz(ri(en)) + oz * 1.5)]; let i = en;
+    for (let k = 0; k < N && S.dist[i] > 0 && S.dist[i] < 1e9; k++) { pts.push(new THREE.Vector3(cx(ci(i)), 0.08, cz(ri(i)))); i = nextCell(i); }
+    pts.push(new THREE.Vector3(cx(ci(i)), 0.08, cz(ri(i))), new THREE.Vector3(cx(ci(i)) + BASEPOS.ox, 0.08, cz(ri(i)) + BASEPOS.oz));
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1], key = a.x + ',' + a.z + '>' + b.x + ',' + b.z; if (seen.has(key)) continue; seen.add(key); seg.push(a, b);
+      const n = Math.max(1, Math.round(a.distanceTo(b) / 0.25)); for (let q = 0; q < n; q++) dense.push(a.clone().lerp(b, q / n));
+    }
+    dense.push(pts[pts.length - 1]);
+  }
+  pathLine.geometry.dispose(); pathLine.geometry = new THREE.BufferGeometry().setFromPoints(seg);
   paintDirt(dense);
 }
 function nextCell(i) {
@@ -1279,21 +1539,22 @@ function makeWave(w) {
   for (const s of list.filter(s => s.type === 'chuot')) for (let k = 1; k < SK.swarm; k++) list.push({ type: 'chuot', tier: s.tier });
   const mul = 1 + CFG.hpPerWave * (w - 1);
   for (const s of list) { const E = ENEMIES[s.type]; s.hp = E.hp * CFG.tierHp[s.tier] * mul; s.reward = Math.round(E.reward * CFG.tierHp[s.tier]); }
-  if (w % 50 === 0) list.push({ type: pick(), tier: 2, boss: true, hp: list.reduce((a, s) => a + s.hp, 0), reward: list.reduce((a, s) => a + s.reward, 0) });
+  // boss: mặc định mỗi 50 lượt; chế độ Đua boss: mỗi 10 lượt, thưởng gấp 5 tiền cả lượt thường
+  if (w % (MODE.boss ? 10 : 50) === 0) { const rw = list.reduce((a, s) => a + s.reward, 0); list.push({ type: pick(), tier: 2, boss: true, hp: list.reduce((a, s) => a + s.hp, 0), reward: MODE.boss ? rw * 5 : rw }); }
   return list;
 }
 function startWave() {
   if (S.over) return;
-  S.wave++; const q = makeWave(S.wave); const b0 = S.enemies.filter(e => e.x < -COLS / 2 - 0.5).length; q.forEach((s, k) => spawn(s, k + b0 + (b0 % 2))); S.countdown = -1;  // cả lượt ra cùng lúc (xếp đội hình sau cổng), song song với lượt đang chạy
+  S.wave++; const q = makeWave(S.wave); const b0 = S.enemies.filter(e => Math.abs(e.x) > COLS / 2 + 0.5 || Math.abs(e.z) > ROWS / 2 + 0.5).length; q.forEach((s, k) => spawn(s, k + b0 + (b0 % 2))); S.countdown = -1;  // cả lượt ra cùng lúc (xếp đội hình sau cổng), song song với lượt đang chạy
   const b = q.find(s => s.boss); flash(b ? 'Lượt ' + S.wave + ': BOSS xuất hiện!' : 'Lượt ' + S.wave);
   ui();
 }
 function spawn(s, k = 0) {
   const E = ENEMIES[s.type], { g, A } = enemyModel(s.type, s.tier, s.boss);
   const sc = s.boss ? 1.6 : CFG.tierScale[s.tier]; A.body.scale.setScalar(sc); A.hb.position.y *= sc / 0.72; A.hb.position.y = Math.max(A.hb.position.y, 1.1);
-  const row = ENTRY[k % ENTRY.length], back = Math.floor(k / 2) * 0.7, lane = ENTRY.length === 1 ? (k % 2 ? 0.25 : -0.25) : rnd(-0.25, 0.25);
+  const en = ENTRY[k % ENTRY.length], [ox, oz] = outDir(en), m = Math.floor(k / ENTRY.length), back = 2 + Math.floor(m / 2) * 0.7, lane = m % 2 ? 0.25 : -0.25;  // chia đều các cổng, xếp 2 hàng sau cổng
   const e = { type: s.type, tier: s.tier, boss: !!s.boss, hp: s.hp, maxHp: s.hp, reward: s.reward, armor: E.armor, speed: E.speed * (s.boss ? 0.6 : 1),
-    dmg: s.boss ? CFG.bossBaseDmg : CFG.tierBaseDmg[s.tier], x: -COLS / 2 - 1.5 - back, z: cz(row) + lane, cur: -1, tc: idx(0, row), g, A, ph: rnd(0, 6), size: sc, born: 0, hitT: 0 };
+    dmg: s.boss ? CFG.bossBaseDmg : CFG.tierBaseDmg[s.tier], x: cx(ci(en)) + ox * back - oz * lane, z: cz(ri(en)) + oz * back + ox * lane, cur: -1, tc: en, g, A, ph: rnd(0, 6), size: sc, born: 0, hitT: 0 };
   blob(g, sc * 1.4);
   g.position.set(e.x, 0, e.z); inkMerge(A.body, A, 1.07); scene.add(g); S.enemies.push(e);
 }
@@ -1301,6 +1562,7 @@ function hurt(e, dmg, src) {
   if (e.dead) return;
   let k = e.armor;
   if (e.type === 'robot' && src === 'dien') k = SK.robotZap;
+  if (src === 'tia') k = 1;
   if (e.type === 'rua' && e.shell) k *= SK.shellDmg;
   if (e.type === 'ran' && src === 'no') k *= SK.snakeBoom;
   e.hp -= dmg * k; e.hitT = 0.15;
@@ -1339,7 +1601,7 @@ function skillTick(e, dt) {
     if (e.jump > 0) { e.jump -= dt; return 1 + 1 / (SK.jumpT * e.speed); } }
   return 1;
 }
-function progress(e) { if (e.type === 'doi') return Math.hypot(e.x - cx(COLS - 1), e.z - cz(BASE[0])); return e.cur < 0 ? 1e4 - e.x : S.dist[e.tc] + Math.hypot(e.x - cx(e.tc % COLS), e.z - cz((e.tc / COLS) | 0)); }
+function progress(e) { if (e.type === 'doi') return Math.hypot(e.x - BASEPOS.x, e.z - BASEPOS.z); return e.cur < 0 ? 1e4 + Math.hypot(e.x - cx(ci(e.tc)), e.z - cz(ri(e.tc))) : S.dist[e.tc] + Math.hypot(e.x - cx(e.tc % COLS), e.z - cz((e.tc / COLS) | 0)); }
 function targetFor(x, z, range) {
   let best = null, bp = 1e9;
   for (const e of S.enemies) { if (e.dead || e.hide || (e.x - x) ** 2 + (e.z - z) ** 2 > range * range) continue; const p = progress(e); if (p < bp) { bp = p; best = e; } }
@@ -1366,9 +1628,9 @@ function update(dt) {
   // quái di chuyển
   for (const e of S.enemies) {
     if (e.dead) continue;
-    let step = e.speed * dt * skillTick(e, dt);
+    let step = e.speed * dt * skillTick(e, dt) * statusTick(e, dt); if (e.dead) continue;
     if (e.type === 'doi') {
-      const dx = cx(COLS - 1) - e.x, dz = cz(BASE[0]) - e.z, d = Math.hypot(dx, dz);
+      const dx = BASEPOS.x - e.x, dz = BASEPOS.z - e.z, d = Math.hypot(dx, dz);
       if (d > 1e-4) e.g.rotation.y = Math.atan2(dx, dz);
       if (d <= step) { e.dead = true; e.reached = true; } else { e.x += dx / d * step; e.z += dz / d * step; }
       step = 0;
@@ -1383,21 +1645,24 @@ function update(dt) {
         e.tc = nextCell(e.cur); if (e.tc === e.cur) break;
       }
     }
-    if (e.reached) { S.hp -= e.dmg; scene.remove(e.g); freeMerged(e.g); burst(COLS / 2 + 0.3, 1, e.z, 0xff4433, 14, 3); wave(COLS / 2, e.z, 1.5, 0xff4433); shake(0.25); baseHitT = 0.3; floatText(COLS / 2, 2, e.z, '-' + e.dmg, '#ff6655'); if (S.hp <= 0) { S.hp = 0; gameOver(); } continue; }
+    if (e.reached) { S.hp -= e.dmg; scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xff4433, 14, 3); wave(e.x, e.z, 1.5, 0xff4433); shake(0.25); baseHitT = 0.3; floatText(e.x, 2, e.z, '-' + e.dmg, '#ff6655'); if (S.hp <= 0) { S.hp = 0; gameOver(); } continue; }
     e.g.position.set(e.x, 0, e.z);
   }
   // tháp
+  buffTick(dt);
   for (const t of S.towers) {
     const T = TOWERS[t.type], lv = t.lv;
     t.cd -= dt;
-    if (t.type === 'xe') { if (!t.carOut && t.cd <= 0) { const tg = targetFor(t.x, t.z, T.range[lv]); if (tg) launchCar(t, tg); } continue; }
-    const tg = targetFor(t.x, t.z, T.range[lv]);
+    if (NEWTW.includes(t.type)) { newTower(t, dt); continue; }
+    if (t.type === 'den') continue;
+    if (t.type === 'xe') { if (!t.carOut && t.cd <= 0) { const tg = targetFor(t.x, t.z, rng(t)); if (tg) launchCar(t, tg); } continue; }
+    const tg = targetFor(t.x, t.z, rng(t));
     if (tg) { t.aim = Math.atan2(tg.x - t.x, tg.z - t.z); t.idle = 0; } else t.idle = (t.idle || 0) + dt;
     if (!tg || t.cd > 0) continue;
     t.cd = 1 / T.rate[lv]; t.kick = 0.12; t.fireT = 0; t.zapT = 0.15; if (lv === 2 && t.type === 'sung') t.spinV = 30;
     if (T.kind === 'zap') {
       const ch = chainFrom(tg, T.chain[lv], 1.8), pts = [new THREE.Vector3(t.x, 0.62 + (pedH(t.type, lv) + t.A.zapY) * TS, t.z)];
-      for (const e of ch) { hurt(e, T.dmg[lv], t.type); pts.push(new THREE.Vector3(e.x, 0.6 * e.size + 0.3, e.z)); }
+      for (const e of ch) { hurt(e, dmgOf(t), t.type); pts.push(new THREE.Vector3(e.x, 0.6 * e.size + 0.3, e.z)); }
       bolt(pts);
     } else fire(t, tg);
   }
@@ -1420,13 +1685,82 @@ function update(dt) {
     const dx = c.tg.x - c.g.position.x, dz = c.tg.z - c.g.position.z, d = Math.hypot(dx, dz), st = 3.5 * dt;
     c.g.rotation.y = Math.atan2(dx, dz);
     if (d <= Math.max(st, 0.35)) {
-      c.done = true; scene.remove(c.g); const ex = c.g.position.x, ez = c.g.position.z; splash(ex, ez, T.splash[t.lv], T.dmg[t.lv]); boom(ex, ez, T.splash[t.lv], 0xff7733); wave(ex, ez, T.splash[t.lv], 0xffaa33); burst(ex, 0.4, ez, 0x3a2a20, 14, 4, 0.7, 0.14); burst(ex, 0.4, ez, 0xffcc33, 8, 3, 0.4, 0.08, 6, 0x885500); for (let k = 0; k < 4; k++) smoke(ex + rnd(-0.5, 0.5), 0.3, ez + rnd(-0.5, 0.5), 0x5a5048, 0.6); shake(0.12 + t.lv * 0.05);
+      c.done = true; scene.remove(c.g); const ex = c.g.position.x, ez = c.g.position.z; splash(ex, ez, T.splash[t.lv], dmgOf(t)); boom(ex, ez, T.splash[t.lv], 0xff7733); wave(ex, ez, T.splash[t.lv], 0xffaa33); burst(ex, 0.4, ez, 0x3a2a20, 14, 4, 0.7, 0.14); burst(ex, 0.4, ez, 0xffcc33, 8, 3, 0.4, 0.08, 6, 0x885500); for (let k = 0; k < 4; k++) smoke(ex + rnd(-0.5, 0.5), 0.3, ez + rnd(-0.5, 0.5), 0x5a5048, 0.6); shake(0.12 + t.lv * 0.05);
       t.carOut = false; t.cd = 5; continue;
     }
     c.g.position.x += dx / d * st; c.g.position.z += dz / d * st; c.g.position.y = 0.05 + Math.abs(Math.sin(S.time * 20)) * 0.03;
     if (Math.random() < dt * 12) smoke(c.g.position.x - dx / d * 0.4, 0.15, c.g.position.z - dz / d * 0.4, 0x9a9088, 0.18);
   }
   S.enemies = S.enemies.filter(e => !e.dead); S.shots = S.shots.filter(s => !s.done); S.cars = S.cars.filter(c => !c.done);
+}
+const dmgOf = t => TOWERS[t.type].dmg[t.lv] * (t.buff || 1);
+const tRange = t => typeof rng === 'function' ? rng(t) : TOWERS[t.type].range[t.lv];
+function buffTick() {
+  const drums = S.towers.filter(t => t.type === 'trong');
+  for (const t of S.towers) { let b = 0; for (const d of drums) if (d !== t && (d.x - t.x) ** 2 + (d.z - t.z) ** 2 <= tRange(d) ** 2) b = Math.max(b, TSK.buff[d.lv]); t.buff = 1 + b; }
+}
+// hiệu ứng trên quái: chậm, cháy; mây độc gây sát thương
+function statusTick(e, dt) {
+  let k = 1;
+  if (e.slowT > 0) { e.slowT -= dt; k = 1 - e.slowK; if (Math.random() < dt * 4) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xdff6ff, 1, 0.8, 0.4, 0.05, 2, 0x335566); } else e.slowK = 0;
+  if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnD * dt, 'lua'); if (Math.random() < dt * 8) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xff8a1a, 1, 1, 0.35, 0.07, -2, 0xff5500); }
+  for (const c of S.clouds || []) if ((e.x - c.x) ** 2 + (e.z - c.z) ** 2 <= c.r * c.r) hurt(e, c.d * dt, 'doc');
+  return k;
+}
+function cloudTick(dt) {
+  if (!S.clouds) return;
+  for (const c of S.clouds) { c.t -= dt; c.g.material.opacity = 0.45 * Math.min(1, c.t / 0.5); c.g.rotation.y += dt * 0.5; if (c.t <= 0) { c.done = true; scene.remove(c.g); } else if (Math.random() < dt * 6) burst(c.x + rnd(-c.r, c.r) * 0.7, 0.2, c.z + rnd(-c.r, c.r) * 0.7, c.col, 1, 0.6, 0.6, 0.08, -1, c.col & 0x3f3f3f); }
+  S.clouds = S.clouds.filter(c => !c.done);
+}
+function targetMin(t, r0, r1) {
+  let best = null, bp = 1e9;
+  for (const e of S.enemies) { if (e.dead || e.hide) continue; const d2 = (e.x - t.x) ** 2 + (e.z - t.z) ** 2; if (d2 > r1 * r1 || d2 < r0 * r0) continue; const p = progress(e); if (p < bp) { bp = p; best = e; } }
+  return best;
+}
+function lob(t, tg, g, sp, arc, on) {
+  const ang = t.aim ?? 0, fw = (t.A.muzzle || 0.3) * TS, sx = t.x + Math.sin(ang) * fw, sz = t.z + Math.cos(ang) * fw, sy = 0.62 + (pedH(t.type, t.lv) + 0.5) * TS;
+  g.position.set(sx, sy, sz); scene.add(g); const d = Math.hypot(tg.x - sx, tg.z - sz);
+  S.shots.push({ g, tg, t, sx, sy, sz, lx: tg.x, lz: tg.z, ly: 0.45 * tg.size + 0.2, p: 0, dur: Math.max(0.1, d / sp), arc: arc * Math.min(1, d / 4), spin: false, trail: false, on });
+}
+function newTower(t, dt) {
+  const T = TOWERS[t.type], lv = t.lv, R = tRange(t);
+  if (t.type === 'trong') { if (Math.random() < dt * 1.5) wave(t.x, t.z, R, 0xffd55a); return; }
+  if (t.type === 'doc' && t === S.towers.find(x => x.type === 'doc')) cloudTick(dt);
+  const tg = t.type === 'mayda' ? targetMin(t, TSK.minRange, R) : targetFor(t.x, t.z, R);
+  if (tg) { t.aim = Math.atan2(tg.x - t.x, tg.z - t.z); t.idle = 0; } else t.idle = (t.idle || 0) + dt;
+  if (!tg || t.cd > 0) return;
+  t.cd = 1 / T.rate[lv]; t.kick = 0.12; t.fireT = 0;
+  const D = dmgOf(t);
+  if (t.type === 'bang') {
+    lob(t, tg, part('ico', 0xbff0ff, 0.22, 0.22, 0.22, 0, 0, 0, null, 0x2a6a88), 9, 0.5, s => {
+      const r = T.splash[lv]; if (!tg.dead) hurt(tg, D, 'bang');
+      for (const e of S.enemies) if (!e.dead && (e.x - s.lx) ** 2 + (e.z - s.lz) ** 2 <= r * r) { e.slowT = TSK.slowT; e.slowK = Math.max(e.slowK || 0, TSK.slow[lv]); }
+      wave(s.lx, s.lz, r, 0x9fe8ff); burst(s.lx, 0.4, s.lz, 0xeefaff, 8, 2, 0.4, 0.07, 4, 0x335566);
+    });
+  } else if (t.type === 'lua') {
+    const a = t.aim, h = 0.62 + (pedH(t.type, lv) + 0.4) * TS;
+    for (const e of S.enemies) { if (e.dead || e.hide) continue; const dx = e.x - t.x, dz = e.z - t.z, d = Math.hypot(dx, dz); if (d > R) continue;
+      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - a), Math.cos(Math.atan2(dx, dz) - a))); if (da > TSK.flameCone && d > 0.5) continue;
+      hurt(e, D, 'lua'); e.burnT = TSK.burnT; e.burnD = Math.max(e.burnD || 0, TSK.burn[lv] * (t.buff || 1)); }
+    for (let k = 1; k <= 5; k++) { const f = k / 5 * R; burst(t.x + Math.sin(a) * f, h - k * 0.05, t.z + Math.cos(a) * f, k < 3 ? 0xffd04a : 0xff6a1a, 2, 0.8 + k * 0.2, 0.25, 0.06 + k * 0.03, -3, 0xff4400); }
+  } else if (t.type === 'tia') {
+    const h = 0.62 + (pedH(t.type, lv) + 0.3) * TS;
+    hurt(tg, D, 'tia'); bolt([new THREE.Vector3(t.x, h, t.z), new THREE.Vector3(tg.x, 0.45 * tg.size + 0.2, tg.z)], 0xfff2a0);
+    flashAt(t.x + Math.sin(t.aim) * 0.6, h, t.z + Math.cos(t.aim) * 0.6, 0xffe066, 0.3); burst(tg.x, 0.5 * tg.size + 0.2, tg.z, 0xffffff, 4, 2, 0.3, 0.06, 6);
+  } else if (t.type === 'doc') {
+    const col = [0x7bdc3a, 0x5fd04a, 0xa04ad0][lv];
+    lob(t, tg, part('sph', col, 0.18, 0.24, 0.18, 0, 0, 0, null, col & 0x3f3f3f), 7, 1.4, s => {
+      const r = T.splash[lv], g = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, depthWrite: false }));
+      g.scale.set(r * 2, 0.25, r * 2); g.position.set(s.lx, 0.15, s.lz); scene.add(g);
+      (S.clouds ||= []).push({ x: s.lx, z: s.lz, r, d: D, t: TSK.cloudT, g, col }); burst(s.lx, 0.3, s.lz, col, 10, 2, 0.5, 0.1, 3, col & 0x3f3f3f);
+    });
+  } else if (t.type === 'mayda') {
+    const fire2 = lv === 2;
+    lob(t, tg, part('ico', fire2 ? 0xff6a1a : 0x9a9488, 0.3, 0.3, 0.3, 0, 0, 0, null, fire2 ? 0xaa3300 : 0), 6, 2.4, s => {
+      const r = T.splash[lv]; splash(s.lx, s.lz, r, D); boom(s.lx, s.lz, r * 0.8, fire2 ? 0xff6a1a : 0xc0a080); wave(s.lx, s.lz, r, 0xffcc66);
+      burst(s.lx, 0.3, s.lz, 0x6b5a4a, 12, 3.5, 0.6, 0.12); smoke(s.lx, 0.3, s.lz, 0x6a6058, 0.6); shake(0.05, 0.1);
+    });
+  }
 }
 function fire(t, tg) {
   const T = TOWERS[t.type], lv = t.lv, ang = t.aim ?? t.A.head.rotation.y, h = pedH(t.type, lv);
@@ -1446,15 +1780,16 @@ function fire(t, tg) {
   S.shots.push({ g, tg, t, sx, sy, sz, lx: tg.x, lz: tg.z, ly: 0.45 * tg.size + 0.2, p: 0, dur: Math.max(0.08, d / sp), arc: arc * Math.min(1, d / 4), spin, trail });
 }
 function hit(s) {
+  if (s.on) return s.on(s);
   const t = s.t, T = TOWERS[t.type], lv = t.lv, e = s.tg;
   if (T.splash[lv] > 0) {
-    splash(s.lx, s.lz, T.splash[lv], T.dmg[lv]); boom(s.lx, s.lz, T.splash[lv] * 0.8, 0xffaa33); wave(s.lx, s.lz, T.splash[lv], 0xffcc66);
+    splash(s.lx, s.lz, T.splash[lv], dmgOf(t)); boom(s.lx, s.lz, T.splash[lv] * 0.8, 0xffaa33); wave(s.lx, s.lz, T.splash[lv], 0xffcc66);
     burst(s.lx, 0.3, s.lz, 0x6b4a2b, 8, 3, 0.5, 0.1); smoke(s.lx, 0.3, s.lz, 0x6a6058, 0.5); if (lv === 2) shake(0.06, 0.12); return;
   }
   if (e.dead) return;
   burst(s.lx, s.ly, s.lz, t.type === 'sung' ? 0xffe066 : 0xffffff, t.type === 'sung' ? 2 : 3, 1.8, 0.25, 0.06, 6, t.type === 'sung' ? 0x886600 : 0);
-  if (T.chain[lv] > 1) { const ch = chainFrom(e, T.chain[lv], 1.8); const pts = []; for (const x of ch) { hurt(x, T.dmg[lv]); pts.push(new THREE.Vector3(x.x, 0.6, x.z)); } if (pts.length > 1) bolt(pts, 0xbfefff); }
-  else hurt(e, T.dmg[lv]);
+  if (T.chain[lv] > 1) { const ch = chainFrom(e, T.chain[lv], 1.8); const pts = []; for (const x of ch) { hurt(x, dmgOf(t)); pts.push(new THREE.Vector3(x.x, 0.6, x.z)); } if (pts.length > 1) bolt(pts, 0xbfefff); }
+  else hurt(e, dmgOf(t));
 }
 function launchCar(t, tg) {
   const c = carModel(t.lv); c.position.set(t.x, 0.05, t.z); c.scale.setScalar(1.4); scene.add(c);
@@ -1467,7 +1802,8 @@ function gameOver() { S.over = true; try { localStorage.removeItem(SAVE_KEY); } 
 const $ = id => document.getElementById(id);
 let msgT;
 function flash(t) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => m.style.opacity = 0, 1800); }
-const TOOLS = [{ k: 'wall', icon: '🧱', name: 'Tường', cost: CFG.wallCost }, ...Object.entries(TOWERS).map(([k, T]) => ({ k, icon: T.icon, name: T.names[0], cost: T.cost }))];
+// thanh công cụ theo bản đồ/chế độ: Không tường bỏ nút Tường; Giới hạn tháp chỉ hiện 3 dòng đã chọn; tháp đèn chỉ có ở bản đồ đêm
+const TOOLS = [...(B3 ? [] : [{ k: 'wall', icon: '🧱', name: 'Tường', cost: CFG.wallCost }]), ...Object.entries(TOWERS).filter(([k]) => k === 'den' ? DARK : !LIMIT || PICK.includes(k)).map(([k, T]) => ({ k, icon: T.icon, name: T.names[0], cost: T.cost }))];
 $('bar').innerHTML = TOOLS.map(t => `<button class="tool" data-k="${t.k}"><i>${t.icon}</i><span>${t.name}</span><small>${t.cost}</small></button>`).join('');
 $('bar').addEventListener('click', ev => { const b = ev.target.closest('.tool'); if (b) setTool(S.tool === b.dataset.k ? null : b.dataset.k); });
 function setTool(k) { S.tool = k; for (const b of document.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.k === k); if (k) select(null); }
@@ -1490,15 +1826,20 @@ function select(o) {
     $('pName').textContent = 'Tường'; $('pLv').textContent = 'Chặn đường quái. Đặt tháp lên trên tường.'; $('pStats').innerHTML = '';
     $('bUp').style.display = 'none'; $('bSell').textContent = 'Bán +' + Math.round(CFG.wallCost * CFG.sellRate); ring.visible = false; return;
   }
+  if (o.type === 'den') {
+    $('pName').textContent = 'Tháp đèn'; $('pLv').textContent = 'Không bắn. Tháp trong vòng ' + TOWERS.den.range[0] + ' ô quanh đèn bắn đủ tầm.'; $('pStats').innerHTML = '';
+    $('bUp').style.display = 'none'; $('bSell').textContent = 'Bán +' + Math.round(o.spent * CFG.sellRate);
+    ring.visible = true; ring.position.x = o.x; ring.position.z = o.z; ring.scale.setScalar(TOWERS.den.range[0]); return;
+  }
   const T = TOWERS[o.type], lv = o.lv, nx = Math.min(lv + 1, 2), up = lv < 2;
   $('pName').textContent = T.names[lv]; $('pLv').textContent = 'Cấp ' + (lv + 1) + '/3' + (up ? ' · lên: ' + T.names[nx] : ' · tối đa');
-  const rows = [['Sát thương', T.dmg], ['Tầm bắn', T.range], T.kind === 'car' ? ['Hồi xe (giây)', [5, 5, 5]] : ['Phát/giây', T.rate]];
+  const nf = DARK && !o.lit ? NIGHT : 1, rows = [['Sát thương', T.dmg], [nf < 1 ? 'Tầm bắn (đêm)' : 'Tầm bắn', T.range.map(v => Math.round(v * nf * 100) / 100)], T.kind === 'car' ? ['Hồi xe (giây)', [5, 5, 5]] : ['Phát/giây', T.rate]];
   if (T.splash[lv] || (up && T.splash[nx])) rows.push(['Phạm vi nổ', T.splash]);
   if (T.chain[lv] > 1 || (up && T.chain[nx] > 1)) rows.push(['Số quái giật lan', T.chain]);
   $('pStats').innerHTML = rows.map(([n, a]) => `<tr><td>${n}</td><td>${a[lv]}${up && a[nx] !== a[lv] ? ` <span class="up">→ ${a[nx]}</span>` : ''}</td></tr>`).join('');
   $('bUp').style.display = ''; $('bUp').textContent = up ? 'Nâng cấp ' + upPrice(o) : 'Cấp tối đa'; $('bUp').disabled = !up || S.money < upPrice(o);
   $('bSell').textContent = 'Bán +' + Math.round(o.spent * CFG.sellRate);
-  ring.visible = true; ring.position.x = o.x; ring.position.z = o.z; ring.scale.setScalar(T.range[lv]);
+  ring.visible = true; ring.position.x = o.x; ring.position.z = o.z; ring.scale.setScalar(rng(o));
 }
 $('bUp').onclick = () => { if (S.sel && S.sel.type) upgrade(S.sel); };
 $('bSell').onclick = () => {
@@ -1524,7 +1865,15 @@ function tapCell(i) {
   if (S.over) return;
   const t = S.towerAt[i];
   if (t) { setTool(null); select(t); return; }
+  if (ROCK[i]) { select(null); return flash('Tảng đá: không xây, không bán được'); }
   const tool = S.tool;
+  if (B3) {
+    // chế độ Không tường: chỉ đặt tháp lên bệ cố định
+    if (!tool || tool === 'wall') { select(null); if (SLOT[i]) flash('Chọn 1 tháp ở thanh dưới rồi chạm vào bệ'); return; }
+    if (!SLOT[i]) return flash('Chỉ đặt tháp lên bệ đá có sẵn');
+    if (S.money < TOWERS[tool].cost) return flash('Không đủ tiền (cần ' + TOWERS[tool].cost + ')');
+    placeTower(i, tool); ui(); return;
+  }
   if (tool === 'wall') {
     if (S.walls[i]) { setTool(null); select({ wall: i }); return; }
     if (S.money < CFG.wallCost) return flash('Không đủ tiền');
@@ -1550,7 +1899,7 @@ function groundAt(px, py) {
 // chọn ô: tia chuột chạm tường/tháp trước (tránh lệch ô do độ cao), không trúng thì lấy mặt đất
 function pickCell(px, py) {
   const p = groundAt(px, py), objs = [];
-  for (const w of S.walls) if (w) objs.push(w); for (const t of S.towers) if (t.g) objs.push(t.g);
+  for (const w of S.walls) if (w) objs.push(w); for (const t of S.towers) if (t.g) objs.push(t.g); objs.push(...PICKS);
   for (const h of ray.intersectObjects(objs, true)) { let o = h.object; while (o && o.userData.cell === undefined) o = o.parent; if (o && o.visible !== false) return o.userData.cell; }
   return cellAt(p);
 }
@@ -1584,10 +1933,11 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist *= e.deltaY > 0
 const hov = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([x, z]) => new THREE.Vector3(x * 0.96, 0, z * 0.96))), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false }));
 hov.renderOrder = 10; hov.visible = false; scene.add(hov);
 function showGhost(i) {
-  hov.visible = i >= 0 && !S.over; if (hov.visible) hov.position.set(cx(i % COLS), S.walls[i] ? 0.68 : 0.03, cz((i / COLS) | 0));
+  const up = i >= 0 && (S.walls[i] || SLOT[i] || ROCK[i]);
+  hov.visible = i >= 0 && !S.over; if (hov.visible) hov.position.set(cx(i % COLS), up ? 0.68 : 0.03, cz((i / COLS) | 0));
   if (i < 0 || !S.tool || S.over) { ghost.visible = false; return; }
-  const ok = S.tool === 'wall' ? !S.walls[i] && canWall(i) : !S.towerAt[i] && (S.walls[i] || canWall(i));
-  ghost.visible = true; ghost.position.set(cx(i % COLS), S.tool !== 'wall' && S.walls[i] ? 0.9 : 0.31, cz((i / COLS) | 0));
+  const ok = ROCK[i] ? false : B3 ? SLOT[i] && !S.towerAt[i] && S.tool !== 'wall' : S.tool === 'wall' ? !S.walls[i] && canWall(i) : !S.towerAt[i] && (S.walls[i] || canWall(i));
+  ghost.visible = true; ghost.position.set(cx(i % COLS), S.tool !== 'wall' && up ? 0.9 : 0.31, cz((i / COLS) | 0));
   ghost.material.color.setHex(ok ? 0x7bd88f : 0xff5f56);
 }
 // lấy đúng kích thước khung vẽ đang hiển thị (iPhone đổi chiều cao khi thanh địa chỉ ẩn/hiện, có tai thỏ) để hình không bị méo
@@ -1627,6 +1977,10 @@ function loop(now) {
     }
     if (A.orb) { const ch = tw.idle === 0 && tw.cd > 0 ? Math.max(0, 1 - tw.cd * TOWERS.dien.rate[tw.lv]) : 0; A.orb.scale.setScalar(A.orb.userData.s0 * (1 + Math.sin(t * 6) * 0.1 + ch * ch * 0.35 + Math.max(0, tw.zapT || 0) * 4)); if (A.halo) A.halo.rotation.y += dt * (0.5 + ch * ch * 4 + kc * 6); }
     else if (A.halo) A.halo.rotation.y += dt * 1.5;
+    if (A.crys) A.crys.rotation.y += dt * 1.2;
+    if (A.bub) A.bub.forEach((b, k) => { b.position.y = b.userData.y0 + Math.abs(Math.sin(t * 3 + k * 1.7)) * 0.08; });
+    if (A.ladle) A.ladle.rotation.y = t * 1.5;
+    if (A.drum) A.drum.scale.setScalar(1 + Math.max(0, Math.sin(t * 8 + tw.i)) * 0.06);
     if (A.flag) A.flag.rotation.y = Math.sin(t * 3 + tw.i) * 0.3 + Math.sin(t * 7.3 + tw.i) * 0.08;
     if (A.orb && Math.random() < dt * 3) burst(tw.x, 0.62 + (pedH(tw.type, tw.lv) + A.zapY) * TS, tw.z, 0xbff6ff, 1, 1, 0.2, 0.05, 0, 0x55ccee);
     if (!A.spin && !A.recoil && !A.arm && !A.car && !A.orb) A.head.position.y = pedH(tw.type, tw.lv) + Math.sin(t * 2 + tw.i) * 0.02;
@@ -1640,7 +1994,7 @@ function loop(now) {
   if (Math.random() < dt * 4) burst(gate.position.x + rnd(-0.5, 0.3), rnd(0.2, 1.5), gate.position.z + rnd(-0.6, 0.6), 0xff8a22, 1, 0.5, 0.9, 0.05, -0.6, 0xff4400);
   foamM.position.x = Math.sin(t * 0.25) * 3; water.material.emissive.setRGB(0.04, 0.22 + Math.sin(t * 1.5) * 0.03, 0.33);
   if (baseHitT > 0) baseHitT -= dt; baseG.scale.setScalar(BS * (1 + Math.max(0, baseHitT) * 0.25));
-  placeCam();
+  syncGates(); placeCam();
   if (shakeT > 0) { shakeT -= dt; camera.position.x += rnd(-1, 1) * shakeA; camera.position.z += rnd(-1, 1) * shakeA; } else shakeA = 0;
   ui();
   renderer.render(scene, camera);
@@ -1648,7 +2002,9 @@ function loop(now) {
 }
 
 // ================= LƯU TIẾN TRÌNH (trên máy, localStorage) =================
-const SAVE_KEY = 'td_save';
+// mỗi bản đồ + chế độ lưu riêng; bản đồ gốc chế độ thường giữ khóa cũ để không mất tiến trình đang chơi
+const MODE_TAG = (LIMIT ? 'g' + PICK.join('.') : '') + (B3 ? 'k' : '') + (MODE.boss ? 'b' : '');
+const SAVE_KEY = MAPK === 'goc' && !MODE_TAG ? 'td_save' : 'td_save_' + MAPK + '_' + MODE_TAG;
 function saveGame() {
   if (!S || S.over) return;
   const d = { v: 1, cols: COLS, rows: ROWS, money: S.money, hp: S.hp, wave: S.wave, countdown: S.countdown,
@@ -1706,8 +2062,35 @@ $('bSet').onclick = () => { renderSet({ CFG, ENEMIES, TOWERS }); $('set').style.
 $('sClose').onclick = () => { $('set').style.display = 'none'; S.paused = false; };
 $('sDef').onclick = () => { renderSet(DEF); flash('Đã điền lại chỉ số mặc định, bấm "Lưu & chơi ván mới" để áp dụng'); };
 $('sSave').onclick = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(readSet())); localStorage.removeItem(SAVE_KEY); } catch (e) { } S.over = true; location.reload(); };
-newGame(); loadGame(); resize(); $('load').remove(); requestAnimationFrame(loop);
-window.__td = { get S() { return S; }, camera, pickCell, tapCell, startWave, canWall, idx, update, makeWave, cam, upgrade, scene, enemyModel, buildTowerMesh, select };
+// ================= CHỌN BẢN ĐỒ + CHẾ ĐỘ =================
+const TLINES = Object.keys(TOWERS).filter(k => k !== 'den');
+const sel = { map: MAPK, mode: { ...MODE }, pick: PICK.length ? [...PICK] : [] };
+function renderMenu() {
+  let h = '<h3>Bản đồ</h3><div class="maps">' + Object.entries(MAPS).map(([k, m]) => `<button class="mp${sel.map === k ? ' on' : ''}" data-m="${k}"><b>${m.name}</b><small>${m.size} · ${m.desc}</small></button>`).join('') + '</div>';
+  h += '<h3>Chế độ (chọn thêm, có thể kết hợp)</h3>' + MODES.map(([k, n, d]) => `<label><input type="checkbox" data-o="${k}"${sel.mode[k] ? ' checked' : ''}> <span><b>${n}</b>: ${d}</span></label>`).join('');
+  if (sel.mode.gioihan) h += `<h3>Chọn 3 dòng tháp (${sel.pick.length}/3)</h3><div class="tws">` + TLINES.map(k => `<button class="tw${sel.pick.includes(k) ? ' on' : ''}" data-t="${k}">${TOWERS[k].icon} ${TOWERS[k].names[0]}</button>`).join('') + '</div>';
+  $('menuBody').innerHTML = h;
+  $('mGo').disabled = !!sel.mode.gioihan && sel.pick.length !== 3;
+}
+$('menuBody').addEventListener('click', ev => {
+  const m = ev.target.closest('[data-m]'), t = ev.target.closest('[data-t]'), o = ev.target.closest('[data-o]');
+  if (m) sel.map = m.dataset.m;
+  else if (t) { const k = t.dataset.t; sel.pick = sel.pick.includes(k) ? sel.pick.filter(x => x !== k) : sel.pick.length < 3 ? [...sel.pick, k] : sel.pick; }
+  else if (o) sel.mode[o.dataset.o] = o.checked;
+  else return;
+  renderMenu();
+});
+$('bMap').onclick = () => { renderMenu(); $('menu').style.display = 'grid'; S.paused = true; ui(); };
+$('mClose').onclick = () => { $('menu').style.display = 'none'; S.paused = false; ui(); };
+$('mGo').onclick = () => {
+  saveGame();
+  try { localStorage.setItem('td_map', sel.map); localStorage.setItem('td_mode', JSON.stringify(sel.mode)); localStorage.setItem('td_pick', JSON.stringify(sel.pick)); } catch (e) { }
+  S.over = true; location.reload();
+};
+const MODE_TXT = [B3 && 'Không tường', LIMIT && '3 dòng tháp', MODE.boss && 'Đua boss'].filter(Boolean).join(', ');
+$('bMap').textContent = '🗺️ ' + MAP.name; $('bMap').title = MAP.name + (MODE_TXT ? ' · ' + MODE_TXT : '');
+newGame(); if (!loadGame()) flash(MAP.name + (MODE_TXT ? ' · ' + MODE_TXT : '')); resize(); $('load').remove(); requestAnimationFrame(loop);
+window.__td = { MAP, MAPK, MODE, ENTRY, BASE, PATH, SLOT, ROCK, GATES, bfs, wallMask, rng, nextCell, get S() { return S; }, camera, pickCell, tapCell, startWave, canWall, idx, update, makeWave, cam, upgrade, scene, enemyModel, buildTowerMesh, select };
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()));</script>
