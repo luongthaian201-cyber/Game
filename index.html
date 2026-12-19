@@ -125,9 +125,9 @@ const THREE = window.THREE;
 {
 // ================= CẤU HÌNH CHỈ SỐ (chỉnh cân bằng tại đây) =================
 const CFG = {
-  cols: 10, rows: 5, startMoney: 500, baseHp: 20, wallCost: 10, sellRate: 0.8,
-  upCost: [1.5, 2],            // giá nâng cấp cấp 2, cấp 3 = hệ số x giá gốc
-  hpPerWave: 0.02,             // +2% máu gốc mỗi lượt
+  cols: 10, rows: 5, startMoney: 350, baseHp: 20, wallCost: 10, sellRate: 0.8,
+  upCost: [2, 3],            // giá nâng cấp cấp 2, cấp 3 = hệ số x giá gốc
+  hpPerWave: 0.08,             // máu quái x(1 + hpPerWave) mỗi lượt (lũy kế)
   wave1: 10, addEvery: 2,       // lượt 1 có 10 quái, cứ 2 lượt thêm 1 con
   spawnGap: 0.8, waveDelay: 8, firstDelay: 20,
   tierHp: [1, 3, 9], tierScale: [0.55, 0.78, 1.0], tierBaseDmg: [1, 3, 5], bossBaseDmg: 10,
@@ -135,43 +135,43 @@ const CFG = {
 const ENEMIES = {
   zombie: { names: ['Zombie', 'Zombie to', 'Zombie khổng lồ'], hp: 100, speed: 1.0, armor: 1, reward: 10 },
   cay:    { names: ['Quái cây', 'Quái cây to', 'Quái cây cổ thụ'], hp: 180, speed: 0.7, armor: 1, reward: 18 },
-  da:     { names: ['Quái đá', 'Quái đá to', 'Quái đá núi'], hp: 250, speed: 0.5, armor: 0.8, reward: 25 },
+  da:     { names: ['Quái đá', 'Quái đá to', 'Quái đá núi'], hp: 250, speed: 0.5, armor: 0.8, reward: 31 },
   khung:  { names: ['Khủng long nhỏ', 'Khủng long lớn', 'Khủng long bạo chúa'], hp: 60, speed: 1.6, armor: 1, reward: 6 },
   // 15/12: thêm 4 dòng quái (chỉ số đề xuất ban đầu, chỉnh sau khi chơi thử)
   nhen:   { names: ['Nhện', 'Nhện độc', 'Nhện chúa'], hp: 50, speed: 1.8, armor: 1, reward: 5 },          // rất nhanh, máu ít
-  slime:  { names: ['Slime', 'Slime to', 'Slime vua'], hp: 140, speed: 0.8, armor: 0.9, reward: 15 },      // dẻo, giảm 10% sát thương
-  bo:     { names: ['Bọ giáp', 'Bọ giáp sắt', 'Bọ giáp vàng'], hp: 200, speed: 0.6, armor: 0.6, reward: 25 }, // vỏ cứng, giảm 40% sát thương
+  slime:  { names: ['Slime', 'Slime to', 'Slime vua'], hp: 140, speed: 0.8, armor: 0.9, reward: 16 },      // dẻo, giảm 10% sát thương
+  bo:     { names: ['Bọ giáp', 'Bọ giáp sắt', 'Bọ giáp vàng'], hp: 200, speed: 0.6, armor: 0.6, reward: 33 }, // vỏ cứng, giảm 40% sát thương
   xuong:  { names: ['Bộ xương', 'Xương chiến binh', 'Vua xương'], hp: 90, speed: 1.1, armor: 1, reward: 9 },  // cân bằng
   // 15/12: thêm 10 dòng quái có đặc tính riêng (chỉ số đề xuất, cân bằng sau khi chơi thử)
-  doi:    { names: ['Dơi', 'Dơi lớn', 'Dơi ma cà rồng'], hp: 40, speed: 1.3, armor: 1, reward: 6 },        // bay thẳng tới căn cứ, không bị tường chặn
-  phap:   { names: ['Pháp sư', 'Pháp sư lớn', 'Đại pháp sư'], hp: 80, speed: 0.8, armor: 1, reward: 15 },    // hồi máu quái gần
-  trung:  { names: ['Trứng quái', 'Trứng lớn', 'Ổ trứng chúa'], hp: 120, speed: 0.7, armor: 1, reward: 12 },  // chết nở ra nhện
-  ma:     { names: ['Bóng ma', 'Ma lớn', 'Ma vương'], hp: 70, speed: 1.2, armor: 1, reward: 10 },             // tàng hình định kỳ
-  heo:    { names: ['Heo rừng', 'Heo lòi', 'Heo chiến'], hp: 110, speed: 1.0, armor: 1, reward: 11 },         // máu dưới 50% chạy x2
-  rua:    { names: ['Rùa', 'Rùa đá', 'Rùa ngọc'], hp: 160, speed: 0.5, armor: 1, reward: 20 },                // rụt mai giảm sát thương
+  doi:    { names: ['Dơi', 'Dơi lớn', 'Dơi ma cà rồng'], hp: 40, speed: 1.3, armor: 1, reward: 5 },        // bay thẳng tới căn cứ, không bị tường chặn
+  phap:   { names: ['Pháp sư', 'Pháp sư lớn', 'Đại pháp sư'], hp: 80, speed: 0.8, armor: 1, reward: 10 },    // hồi máu quái gần
+  trung:  { names: ['Trứng quái', 'Trứng lớn', 'Ổ trứng chúa'], hp: 120, speed: 0.7, armor: 1, reward: 14 },  // chết nở ra nhện
+  ma:     { names: ['Bóng ma', 'Ma lớn', 'Ma vương'], hp: 70, speed: 1.2, armor: 1, reward: 8 },             // tàng hình định kỳ
+  heo:    { names: ['Heo rừng', 'Heo lòi', 'Heo chiến'], hp: 110, speed: 1.0, armor: 1, reward: 13 },         // máu dưới 50% chạy x2
+  rua:    { names: ['Rùa', 'Rùa đá', 'Rùa ngọc'], hp: 160, speed: 0.5, armor: 1, reward: 19 },                // rụt mai giảm sát thương
   ech:    { names: ['Ếch', 'Cóc', 'Ếch chúa'], hp: 60, speed: 1.4, armor: 1, reward: 7 },                     // nhảy cóc 1 ô
-  robot:  { names: ['Robot', 'Robot chiến', 'Robot khổng lồ'], hp: 220, speed: 0.6, armor: 0.5, reward: 28 }, // giáp thép, sợ điện
+  robot:  { names: ['Robot', 'Robot chiến', 'Robot khổng lồ'], hp: 220, speed: 0.6, armor: 0.5, reward: 53 }, // giáp thép, sợ điện
   chuot:  { names: ['Chuột', 'Chuột cống', 'Chuột chúa'], hp: 25, speed: 2.0, armor: 1, reward: 3 },          // ra theo đàn
-  ran:    { names: ['Rắn', 'Rắn hổ mang', 'Mãng xà'], hp: 90, speed: 1.1, armor: 1, reward: 9 },              // giảm sát thương nổ
+  ran:    { names: ['Rắn', 'Rắn hổ mang', 'Mãng xà'], hp: 90, speed: 1.1, armor: 1, reward: 11 },              // giảm sát thương nổ
 };
 // đặc tính quái mới (thời gian tính bằng giây, khoảng cách bằng ô)
 const SK = { healEvery: 3, healPct: 0.1, healR: 1.5, hatchN: 3, ghostCycle: 5.5, ghostHide: 1.5, rageHp: 0.5, rageMul: 2,
   shellCycle: 7, shellT: 2, shellDmg: 0.3, jumpEvery: 3, jumpT: 0.35, robotZap: 2, swarm: 4, snakeBoom: 0.5 };
 const TOWERS = {
-  cung: { icon: '🏹', names: ['Cung thủ', 'Nỏ', 'Cung lớn'], cost: 50, dmg: [12, 20, 34], rate: [1.2, 1.4, 1.6], range: [3.5, 3.9, 4.6], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x9c6b3c, pc: 0xe8d8b0 },
-  phao: { icon: '💣', names: ['Pháo đại bác', 'Pháo phòng không', 'Tên lửa'], cost: 80, dmg: [28, 45, 80], rate: [0.5, 0.6, 0.7], range: [2.8, 3.2, 3.9], splash: [1.2, 1.4, 1.8], chain: [1, 1, 1], kind: 'shot', color: 0x4a5560, pc: 0x222222 },
-  sung: { icon: '🔫', names: ['Súng lục', 'Tiểu liên', 'Gatling'], cost: 60, dmg: [4, 5, 7], rate: [3, 6, 10], range: [2.1, 2.5, 2.8], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x56606b, pc: 0xffe066 },
-  nem:  { icon: '🗡️', names: ['Ném dao', 'Ném kiếm', 'Ném tia sét'], cost: 70, dmg: [22, 38, 55], rate: [0.8, 0.9, 1], range: [2.8, 3.2, 3.5], splash: [0, 0, 0], chain: [1, 1, 3], kind: 'shot', color: 0x7b4f8f, pc: 0xd0d8e0 },
-  dien: { icon: '⚡', names: ['Cột điện', 'Trạm điện cao áp', 'Trạm điện siêu cấp'], cost: 90, dmg: [8, 14, 24], rate: [1, 1.1, 1.3], range: [2.1, 2.5, 2.8], splash: [0, 0, 0], chain: [3, 4, 6], kind: 'zap', color: 0x2d6f8f, pc: 0x7fe9ff },
+  cung: { icon: '🏹', names: ['Cung thủ', 'Nỏ', 'Cung lớn'], cost: 50, dmg: [13, 23, 40], rate: [1.2, 1.4, 1.6], range: [3.5, 3.9, 4.6], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x9c6b3c, pc: 0xe8d8b0 },
+  phao: { icon: '💣', names: ['Pháo đại bác', 'Pháo phòng không', 'Tên lửa'], cost: 80, dmg: [24, 38, 64], rate: [0.5, 0.6, 0.7], range: [2.8, 3.2, 3.9], splash: [1.2, 1.4, 1.8], chain: [1, 1, 1], kind: 'shot', color: 0x4a5560, pc: 0x222222 },
+  sung: { icon: '🔫', names: ['Súng lục', 'Tiểu liên', 'Gatling'], cost: 60, dmg: [6, 7, 9], rate: [3, 6, 10], range: [2.5, 2.8, 3.1], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x56606b, pc: 0xffe066 },
+  nem:  { icon: '🗡️', names: ['Ném dao', 'Ném kiếm', 'Ném tia sét'], cost: 70, dmg: [22, 40, 58], rate: [0.8, 0.9, 1], range: [2.8, 3.2, 3.5], splash: [0, 0, 0], chain: [1, 1, 3], kind: 'shot', color: 0x7b4f8f, pc: 0xd0d8e0 },
+  dien: { icon: '⚡', names: ['Cột điện', 'Trạm điện cao áp', 'Trạm điện siêu cấp'], cost: 90, dmg: [14, 22, 34], rate: [1, 1.1, 1.3], range: [2.5, 2.8, 3.1], splash: [0, 0, 0], chain: [3, 4, 6], kind: 'zap', color: 0x2d6f8f, pc: 0x7fe9ff },
   den:  { icon: '🏮', names: ['Tháp đèn', 'Tháp đèn', 'Tháp đèn'], cost: 30, dmg: [0, 0, 0], rate: [0, 0, 0], range: [2, 2, 2], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'lamp', color: 0xffcc55, pc: 0xffcc55 },  // bản đồ đêm: không bắn, soi sáng bán kính = tầm (ô)
-  xe:   { icon: '🚗', names: ['Xe ôm bom', 'Xe ôm bom cao cấp', 'Xe ôm bom siêu cấp'], cost: 100, dmg: [60, 110, 200], rate: [0.2, 0.2, 0.2], range: [4.2, 4.9, 5.6], splash: [1.5, 1.8, 2.2], chain: [1, 1, 1], kind: 'car', color: 0x8f5a2d, pc: 0xd9442b },
+  xe:   { icon: '🚗', names: ['Xe ôm bom', 'Xe ôm bom cao cấp', 'Xe ôm bom siêu cấp'], cost: 100, dmg: [55, 100, 180], rate: [0.2, 0.2, 0.2], range: [4.2, 4.9, 5.6], splash: [1.5, 1.8, 2.2], chain: [1, 1, 1], kind: 'car', color: 0x8f5a2d, pc: 0xd9442b },
   // 19/12: thêm 6 dòng tháp có đặc tính riêng (chỉ số đề xuất, cân bằng sau khi chơi thử)
   bang:  { icon: '❄️', names: ['Tháp băng', 'Tháp tuyết', 'Băng vĩnh cửu'], cost: 70, dmg: [5, 8, 12], rate: [1, 1.1, 1.2], range: [2.5, 2.8, 3.1], splash: [0.8, 1, 1.2], chain: [1, 1, 1], kind: 'bang', color: 0x5fc8ff, pc: 0xbff0ff },
-  lua:   { icon: '🔥', names: ['Súng phun lửa', 'Lửa lớn', 'Hỏa long'], cost: 90, dmg: [6, 10, 16], rate: [4, 4, 5], range: [1.6, 1.8, 2], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'lua', color: 0xc0392b, pc: 0xff8a1a },
-  tia:   { icon: '🎯', names: ['Bắn tỉa', 'Bắn tỉa giỏi', 'Thần xạ'], cost: 120, dmg: [60, 110, 200], rate: [0.4, 0.45, 0.5], range: [5, 5.8, 6.8], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'tia', color: 0x4a5a3a, pc: 0xfff2a0 },
+  lua:   { icon: '🔥', names: ['Súng phun lửa', 'Lửa lớn', 'Hỏa long'], cost: 90, dmg: [6, 10, 16], rate: [4, 4, 5], range: [2.2, 2.4, 2.6], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'lua', color: 0xc0392b, pc: 0xff8a1a },
+  tia:   { icon: '🎯', names: ['Bắn tỉa', 'Bắn tỉa giỏi', 'Thần xạ'], cost: 120, dmg: [50, 85, 140], rate: [0.4, 0.45, 0.5], range: [5, 5.8, 6.8], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'tia', color: 0x4a5a3a, pc: 0xfff2a0 },
   trong: { icon: '🥁', names: ['Trống trận', 'Kèn trận', 'Cờ thần'], cost: 100, dmg: [0, 0, 0], rate: [0, 0, 0], range: [1.5, 1.8, 2.1], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'trong', color: 0xc0392b, pc: 0xd9a441 },
-  doc:   { icon: '☠️', names: ['Thùng độc', 'Vạc độc', 'Vạc phù thủy'], cost: 80, dmg: [4, 7, 12], rate: [0.5, 0.5, 0.5], range: [2.8, 3.1, 3.4], splash: [1, 1.2, 1.5], chain: [1, 1, 1], kind: 'doc', color: 0x5fd04a, pc: 0x7bdc3a },
-  mayda: { icon: '🪨', names: ['Máy bắn đá', 'Máy bắn đá lớn', 'Máy bắn đá lửa'], cost: 110, dmg: [50, 90, 160], rate: [0.3, 0.33, 0.36], range: [4.5, 5.2, 6], splash: [1.4, 1.7, 2], chain: [1, 1, 1], kind: 'mayda', color: 0x8b5a2b, pc: 0x9a9488 },
+  doc:   { icon: '☠️', names: ['Thùng độc', 'Vạc độc', 'Vạc phù thủy'], cost: 80, dmg: [13, 21, 34], rate: [0.5, 0.5, 0.5], range: [2.8, 3.1, 3.4], splash: [1, 1.2, 1.5], chain: [1, 1, 1], kind: 'doc', color: 0x5fd04a, pc: 0x7bdc3a },
+  mayda: { icon: '🪨', names: ['Máy bắn đá', 'Máy bắn đá lớn', 'Máy bắn đá lửa'], cost: 110, dmg: [38, 66, 115], rate: [0.3, 0.33, 0.36], range: [4.5, 5.2, 6], splash: [1.4, 1.7, 2], chain: [1, 1, 1], kind: 'mayda', color: 0x8b5a2b, pc: 0x9a9488 },
 };
 // đặc tính tháp mới: băng làm chậm (tỉ lệ, giây); lửa đốt (sát thương/giây, giây, nửa góc phun); trống tăng sát thương; độc (giây); máy bắn đá tầm gần không bắn được
 const TSK = { slow: [0.3, 0.4, 0.5], slowT: 2, burn: [4, 6, 10], burnT: 3, flameCone: 0.6, buff: [0.15, 0.25, 0.35], cloudT: 3, minRange: 1.5 };
@@ -1537,7 +1537,7 @@ function makeWave(w) {
   for (let k = 0; k < n2; k++) list.push({ type: pick(), tier: 1 });
   for (let k = 0; k < n3; k++) list.push({ type: pick(), tier: 2 });
   for (const s of list.filter(s => s.type === 'chuot')) for (let k = 1; k < SK.swarm; k++) list.push({ type: 'chuot', tier: s.tier });
-  const mul = 1 + CFG.hpPerWave * (w - 1);
+  const mul = Math.pow(1 + CFG.hpPerWave, w - 1);  // tăng lũy kế mỗi lượt
   for (const s of list) { const E = ENEMIES[s.type]; s.hp = E.hp * CFG.tierHp[s.tier] * mul; s.reward = Math.round(E.reward * CFG.tierHp[s.tier]); }
   // boss: mặc định mỗi 50 lượt; chế độ Đua boss: mỗi 10 lượt, thưởng gấp 5 tiền cả lượt thường
   if (w % (MODE.boss ? 10 : 50) === 0) { const rw = list.reduce((a, s) => a + s.reward, 0); list.push({ type: pick(), tier: 2, boss: true, hp: list.reduce((a, s) => a + s.hp, 0), reward: MODE.boss ? rw * 5 : rw }); }
@@ -1580,7 +1580,7 @@ function hurt(e, dmg, src) {
 function splash(x, z, r, dmg) { for (const e of S.enemies) if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r) hurt(e, dmg, 'no'); }
 // trứng vỡ: nở nhện tại chỗ (ổ trứng chúa nở nhện độc)
 function hatch(e) {
-  const tier = e.tier === 2 ? 1 : 0, mul = 1 + CFG.hpPerWave * Math.max(0, S.wave - 1), E = ENEMIES.nhen;
+  const tier = e.tier === 2 ? 1 : 0, mul = Math.pow(1 + CFG.hpPerWave, Math.max(0, S.wave - 1)), E = ENEMIES.nhen;
   for (let k = 0; k < SK.hatchN; k++) {
     spawn({ type: 'nhen', tier, hp: E.hp * CFG.tierHp[tier] * mul, reward: Math.round(E.reward * CFG.tierHp[tier]) });
     const n = S.enemies[S.enemies.length - 1], a = k / SK.hatchN * Math.PI * 2;
