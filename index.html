@@ -260,9 +260,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 // chất lượng: Cao = vẽ 2-2,5x + bóng 4096; Thấp = vẽ 1x + bóng 1024 (đỡ giật máy yếu). Nhớ lựa chọn nếu trình duyệt cho phép.
 // điện thoại/máy bảng (màn cảm ứng) mặc định chất lượng Thấp cho mượt
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-let quality = 'cao'; try { quality = localStorage.getItem('td_q2') || quality; } catch (e) { }
+const QKEY = TOUCH ? 'td_q3' : 'td_q2'; let quality = TOUCH ? 'thap' : 'cao'; try { quality = localStorage.getItem(QKEY) || quality; } catch (e) { }
 // Nét Cao: vẽ gấp đúng 2 lần điểm ảnh thật (Windows 100-150% thì x2) rồi thu đều, không bị nhòe do thu lẻ; Nét Thấp: đúng 1:1 điểm ảnh thật
-const prFor = q => { const d = devicePixelRatio || 1; return q === 'cao' ? Math.min(d <= 1.5 ? d * 2 : d, 3) : Math.min(d, 2); };
+const prFor = q => { const d = devicePixelRatio || 1; if (TOUCH) return q === 'cao' ? Math.min(d, 2) : Math.min(d, 1.5); return q === 'cao' ? Math.min(d <= 1.5 ? d * 2 : d, 3) : Math.min(d, 2); };
 renderer.setPixelRatio(prFor(quality));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // bóng viền gọn, sắc
 document.body.prepend(renderer.domElement);
@@ -303,7 +303,7 @@ function placeCam() {
 }
 const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x4f7a2a, 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 1.7); sun.position.set(-10, 22, 9); scene.add(sun);
-sun.castShadow = true; sun.shadow.mapSize.set(quality === 'cao' ? 4096 : 2048, quality === 'cao' ? 4096 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+sun.castShadow = true; { const m = TOUCH ? (quality === 'cao' ? 2048 : 1024) : (quality === 'cao' ? 4096 : 2048); sun.shadow.mapSize.set(m, m); } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -COLS / 2 - 4, right: COLS / 2 + 4, top: ROWS / 2 + 4, bottom: -ROWS / 2 - 4, near: 1, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
 // bản đồ đêm: trời tối xanh, ánh trăng
 if (DARK) { scene.background.setHex(0x141d36); scene.fog.color.setHex(0x141d36); hemi.color.setHex(0x8fa6e0); hemi.groundColor.setHex(0x1a2433); hemi.intensity = 0.6; sun.color.setHex(0xaec4ff); sun.intensity = 0.75; }
@@ -1858,9 +1858,9 @@ $('bSell').onclick = () => {
 $('bWave').onclick = () => startWave();
 $('bSpeed').onclick = () => { S.speed = S.speed === 3 ? 1 : S.speed + 1; ui(); };
 function setQuality(q) {
-  quality = q; try { localStorage.setItem('td_q2', q); } catch (e) { }
+  quality = q; try { localStorage.setItem(QKEY, q); } catch (e) { }
   renderer.setPixelRatio(prFor(q));
-  const m = q === 'cao' ? 4096 : 2048; sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  const m = TOUCH ? (q === 'cao' ? 2048 : 1024) : (q === 'cao' ? 4096 : 2048); sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   $('bQual').textContent = 'Nét: ' + (q === 'cao' ? 'Cao' : 'Thấp'); resize();
 }
 $('bQual').onclick = () => setQuality(quality === 'cao' ? 'thap' : 'cao');
@@ -1924,7 +1924,7 @@ cv.addEventListener('pointermove', e => {
   if (ptr.has(e.pointerId)) ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && ptr.size === 2) { const [a, b] = [...ptr.values()]; cam.dist = pinch.dist * pinch.d / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)); clampCam(); return; }
   if (drag) {
-    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (e.pointerType === 'mouse' ? 8 : 16)) drag.moved = true;
     if (drag.moved && drag.g) { const p = groundAt(e.clientX, e.clientY); if (p) { cam.tx += drag.g.x - p.x; cam.tz += drag.g.z - p.z; clampCam(); } }
     ghost.visible = false; hov.visible = false; return;
   }
@@ -1932,7 +1932,7 @@ cv.addEventListener('pointermove', e => {
 });
 const endPtr = e => {
   ptr.delete(e.pointerId);
-  if (drag && !drag.moved && e.type === 'pointerup') { const i = pickCell(e.clientX, e.clientY); if (i >= 0) tapCell(i); else select(null); }
+  if (drag && !drag.moved && e.type === 'pointerup') { const i = pickCell(drag.sx, drag.sy); if (i >= 0) tapCell(i); else select(null); }
   if (ptr.size < 2) pinch = null; if (ptr.size === 0) drag = null;
 };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
