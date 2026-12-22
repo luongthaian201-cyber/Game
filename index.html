@@ -348,22 +348,27 @@ function inkMerge(root, A, k = 1.06) {
   for (const C of conts) {
     const ok = C.children.filter(o => o.isMesh && !dyn.has(o) && !o.children.length && o.material !== LINE && o.material.isMeshToonMaterial && !o.material.transparent && o.material.emissive.getHex() === 0 && o.visible);
     if (ok.length < 2) continue;
-    const P = [], N = [], Cl = [], HP = [];
+    // gộp bằng mảng số cố định (không nhân bản hình, không push) để đỡ tốn bộ nhớ trên điện thoại
+    const szOf = o => Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z)), cnt = o => o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+    let nv = 0, nh = 0; for (const o of ok) { const c = cnt(o); nv += c; if (szOf(o) >= 0.03) nh += c; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Cl = new Float32Array(nv * 3), HP = new Float32Array(nh * 3), nm = new THREE.Matrix3(), tv = new THREE.Vector3();
+    let pv = 0, ph = 0;
     for (const o of ok) {
-      o.updateMatrix(); const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(o.matrix);
-      const pa = g.attributes.position.array, na = g.attributes.normal.array; col.copy(o.material.color);
-      for (let i = 0; i < pa.length; i++) { P.push(pa[i]); N.push(na[i]); } for (let i = 0; i < pa.length / 3; i++) Cl.push(col.r, col.g, col.b);
-      const sz = Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z));
-      if (sz >= 0.03) {
-        const f = Math.max(1.02, Math.min(1 + (k - 1) * Math.min(1, 0.35 / sz) * 1.6, 1.18));
-        hm.compose(o.position, o.quaternion, hs.copy(o.scale).multiplyScalar(f));
-        const h = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); h.applyMatrix4(hm); const ha = h.attributes.position.array; for (let i = 0; i < ha.length; i++) HP.push(ha[i]); h.dispose();
+      o.updateMatrix(); nm.getNormalMatrix(o.matrix); col.copy(o.material.color);
+      const ge = o.geometry, ix = ge.index, pa = ge.attributes.position, na = ge.attributes.normal, c = cnt(o), sz = szOf(o);
+      if (sz >= 0.03) { const f = Math.max(1.02, Math.min(1 + (k - 1) * Math.min(1, 0.35 / sz) * 1.6, 1.18)); hm.compose(o.position, o.quaternion, hs.copy(o.scale).multiplyScalar(f)); }
+      for (let q = 0; q < c; q++) {
+        const j = ix ? ix.getX(q) : q, b3 = pv * 3;
+        tv.fromBufferAttribute(pa, j).applyMatrix4(o.matrix); P[b3] = tv.x; P[b3 + 1] = tv.y; P[b3 + 2] = tv.z;
+        tv.fromBufferAttribute(na, j).applyNormalMatrix(nm); N[b3] = tv.x; N[b3 + 1] = tv.y; N[b3 + 2] = tv.z;
+        Cl[b3] = col.r; Cl[b3 + 1] = col.g; Cl[b3 + 2] = col.b; pv++;
+        if (sz >= 0.03) { tv.fromBufferAttribute(pa, j).applyMatrix4(hm); HP[ph * 3] = tv.x; HP[ph * 3 + 1] = tv.y; HP[ph * 3 + 2] = tv.z; ph++; }
       }
-      g.dispose(); C.remove(o);
+      C.remove(o);
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cl, 3));
     const mm = new THREE.Mesh(geo, VMAT); mm.castShadow = true; mm.userData.merged = true; C.add(mm);
-    if (HP.length) { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(HP, 3)); const hl = new THREE.Mesh(hg, LINE); hl.userData.merged = true; C.add(hl); }
+    if (HP.length) { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(HP, 3)); const hl = new THREE.Mesh(hg, LINE); hl.userData.merged = true; C.add(hl); }
   }
   return ink(root, k);
 }
@@ -384,21 +389,21 @@ function grassTex(w, h, base, rep) {
   const nb = w * h / 420; for (let k = 0; k < nb; k++) { const x = Math.random() * w, y = Math.random() * h, dx = rnd(-3, 3), dy = rnd(5, 11); g.lineCap = 'round'; g.strokeStyle = k % 3 ? greens[(k * 7) % 5] : '#3f8a22'; g.lineWidth = rnd(1.5, 2.5); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dx * 0.3, y - dy * 0.6, x + dx, y - dy); g.stroke(); }
   for (let k = 0; k < w * h / 9000; k++) { const x = Math.random() * w, y = Math.random() * h; g.fillStyle = ['#ffffff', '#ffe14d', '#ff7aa0'][k % 3]; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); g.fillStyle = '#c98a00'; g.beginPath(); g.arc(x, y, 0.9, 0, 7); g.fill(); }
   g.globalAlpha = 1;
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); if (TOUCH) t.onUpdate = () => { c.width = c.height = 1; }; return t;
 }
 function fieldTex() {
   // sân: cỏ sáng kẻ ô 2 tông xen kẽ, sợi cỏ thưa, đốm hoa nhỏ
-  const cw = Math.floor(Math.min(4096 / Math.max(COLS, ROWS), Math.sqrt(4096 * 2048 / N))), w = cw * COLS, h = cw * ROWS, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const TX = TOUCH ? 2048 : 4096, cw = Math.floor(Math.min(TX / Math.max(COLS, ROWS), Math.sqrt(TX * TX / 2 / N))), w = cw * COLS, h = cw * ROWS, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { g.fillStyle = (r + q) % 2 ? '#bcdc82' : '#b0d276'; g.fillRect(q * cw, r * cw, cw, cw); }
   g.globalAlpha = 0.5;
   for (let k = 0; k < w * h / 1040; k++) { const x = Math.random() * w, y = Math.random() * h; g.strokeStyle = ['#c4e28e', '#9cc664', '#cfe89c'][k % 3]; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-4, 4), y - rnd(8, 16)); g.stroke(); }
   g.globalAlpha = 1;
   for (let k = 0; k < 120; k++) { const x = Math.random() * w, y = Math.random() * h; g.fillStyle = ['#ffffff', '#ffe14d'][k % 2]; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); if (TOUCH) t.onUpdate = () => { c.width = c.height = 1; }; return t;
 }
 const field = new THREE.Mesh(new THREE.PlaneGeometry(COLS, ROWS), new THREE.MeshLambertMaterial({ map: fieldTex() }));
 field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field);
-const outer = new THREE.Mesh(new THREE.PlaneGeometry(140, 90), new THREE.MeshLambertMaterial({ map: grassTex(2048, 2048, '#6fb23a', [12, 8]) }));
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(140, 90), new THREE.MeshLambertMaterial({ map: grassTex(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048, '#6fb23a', TOUCH ? [8, 5] : [12, 8]) }));
 outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; outer.receiveShadow = true; scene.add(outer);
 const grid = new THREE.GridHelper(COLS, COLS, 0x3f7a22, 0x3f7a22); grid.scale.z = ROWS / COLS; grid.position.y = 0.01; grid.material.transparent = true; grid.material.opacity = 0.0; grid.visible = false; scene.add(grid);
 // viền đất quanh sân
