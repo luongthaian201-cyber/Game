@@ -190,12 +190,22 @@ const DEF = JSON.parse(JSON.stringify({ CFG, ENEMIES, TOWERS })), CFG_KEY = 'td_
 // ================= BẢN ĐỒ + CHẾ ĐỘ CHƠI (chọn ở nút "Bản đồ", lưu trên máy; đổi thì tải lại trang) =================
 // ô ghi [cột, hàng]. path = các điểm gấp của đường có sẵn (chế độ Không tường), mỗi cổng 1 đường, đường nhánh được nhập vào đường chính
 const MAPS = {
-  goc:  { name: 'Thung lũng', size: '5x10', desc: 'Bản đồ gốc: 1 cổng, căn cứ bên phải', cols: 10, rows: 5, entries: [[0, 2]], base: [[9, 2]],
-          path: [[[0, 2], [1, 2], [1, 0], [3, 0], [3, 4], [6, 4], [6, 0], [8, 0], [8, 2], [9, 2]]] },
-  hai:  { name: 'Thung lũng 2 cổng', size: '5x10', desc: 'Quái vào từ 2 góc trái, chia đều 2 cổng', cols: 10, rows: 5, entries: [[0, 0], [0, 4]], base: [[9, 2]],
-          path: [[[0, 0], [4, 0], [4, 2], [6, 2], [6, 0], [8, 0], [8, 2], [9, 2]], [[0, 4], [4, 4], [4, 2]]] },
-  giua: { name: 'Căn cứ ở giữa', size: '7x7', desc: 'Căn cứ ở tâm, quái đến từ 4 phía', cols: 7, rows: 7, entries: [[3, 0], [6, 3], [3, 6], [0, 3]], base: [[3, 3]],
-          path: [[[3, 0], [3, 3]], [[6, 3], [3, 3]], [[3, 6], [3, 3]], [[0, 3], [3, 3]]] },
+  goc:  { name: 'Thung lũng', size: '10x20', desc: 'Bản đồ gốc: 1 cổng, căn cứ bên phải', cols: 20, rows: 10, entries: [[0, 4], [0, 5]], base: [[19, 4], [19, 5]],
+          path: [[[0, 4], [2, 4], [2, 1], [6, 1], [6, 8], [10, 8], [10, 1], [14, 1], [14, 8], [17, 8], [17, 4], [19, 4]], [[0, 5], [1, 5], [1, 4]]] },
+  hai:  { name: 'Thung lũng 2 cổng', size: '10x20', desc: 'Quái vào từ 2 góc trái, chia đều 2 cổng', cols: 20, rows: 10, entries: [[0, 0], [0, 9]], base: [[19, 4], [19, 5]],
+          path: [[[0, 0], [8, 0], [8, 4], [12, 4], [12, 1], [16, 1], [16, 4], [19, 4]], [[0, 9], [8, 9], [8, 4]]] },
+  giua: { name: 'Căn cứ ở giữa', size: '15x15', desc: 'Căn cứ ở tâm, quái đến từ 4 phía', cols: 15, rows: 15, entries: [[7, 0], [14, 7], [7, 14], [0, 7]], base: [[7, 7]],
+          path: [[[7, 0], [7, 7]], [[14, 7], [7, 7]], [[7, 14], [7, 7]], [[0, 7], [7, 7]]] },
+  // 27/12: thêm 3 bản đồ có địa hình riêng
+  song: { name: 'Sông chia đôi', size: '10x20', desc: 'Sông giữa sân, quái chỉ qua ở 2 cây cầu, không xây trên sông', cols: 20, rows: 10, entries: [[0, 4], [0, 5]], base: [[19, 4], [19, 5]],
+          river: { cols: [9, 10], bridges: [2, 7] },
+          path: [[[0, 4], [3, 4], [3, 2], [15, 2], [15, 7], [17, 7], [17, 4], [19, 4]], [[0, 5], [1, 5], [1, 4]]] },
+  samac: { name: 'Sa mạc', size: '10x20', desc: 'Ô cát làm quái đi chậm, nhưng tháp đặt trên cát bị giảm tầm', cols: 20, rows: 10, entries: [[0, 4], [0, 5]], base: [[19, 4], [19, 5]],
+          sand: [[3, 0, 6, 3], [3, 6, 6, 9], [9, 3, 12, 6], [15, 0, 17, 2], [15, 7, 17, 9]],
+          path: [[[0, 4], [2, 4], [2, 1], [6, 1], [6, 8], [10, 8], [10, 1], [14, 1], [14, 8], [17, 8], [17, 4], [19, 4]], [[0, 5], [1, 5], [1, 4]]] },
+  tuyet: { name: 'Núi tuyết', size: '10x20', desc: 'Ô băng làm quái trượt nhanh hơn', cols: 20, rows: 10, entries: [[0, 4], [0, 5]], base: [[19, 4], [19, 5]],
+          ice: [[4, 0, 8, 3], [4, 6, 8, 9], [11, 2, 14, 7], [16, 0, 18, 2], [16, 7, 18, 9]],
+          path: [[[0, 4], [2, 4], [2, 1], [6, 1], [6, 8], [10, 8], [10, 1], [14, 1], [14, 8], [17, 8], [17, 4], [19, 4]], [[0, 5], [1, 5], [1, 4]]] },
 };
 const MODES = [['gioihan', 'Giới hạn tháp', 'Mỗi ván chỉ dùng 3 dòng tháp chọn trước'], ['khongtuong', 'Không tường', 'Quái đi đường có sẵn, tháp đặt trên các bệ cố định'], ['boss', 'Đua boss', 'Boss mỗi 10 lượt, thưởng gấp 5 tiền 1 lượt thường']];
 let MAPK = 'goc', MODE = {}, PICK = [];
@@ -211,6 +221,11 @@ const ci = i => i % COLS, ri = i => (i / COLS) | 0;
 // hướng từ ô ra ngoài sân (cổng/căn cứ ở cạnh); [0,0] = ở giữa sân
 const outDir = i => ci(i) === 0 ? [-1, 0] : ci(i) === COLS - 1 ? [1, 0] : ri(i) === 0 ? [0, -1] : ri(i) === ROWS - 1 ? [0, 1] : [0, 0];
 const PATH = new Uint8Array(N), ROCK = new Uint8Array(N), SLOT = new Uint8Array(N), MASK0 = new Uint8Array(N);
+// địa hình: sông (chặn, không xây), cầu (đi được, không xây), cát (quái chậm, tháp giảm tầm), băng (quái nhanh)
+const WATER = new Uint8Array(N), BRIDGE = new Uint8Array(N), SAND = new Uint8Array(N), ICE = new Uint8Array(N);
+const TER = { sandSpd: 0.6, sandRange: 0.8, iceSpd: 1.5 };
+if (MAP.river) for (const c of MAP.river.cols) for (let r = 0; r < ROWS; r++) (MAP.river.bridges.includes(r) ? BRIDGE : WATER)[idx(c, r)] = 1;
+for (const [k, A] of [['sand', SAND], ['ice', ICE]]) for (const [c0, r0, c1, r1] of MAP[k] || []) for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) A[idx(c, r)] = 1;
 for (const way of MAP.path) for (let k = 0; k + 1 < way.length; k++) {
   let [c, r] = way[k]; const [c2, r2] = way[k + 1];
   for (;;) { PATH[idx(c, r)] = 1; if (c === c2 && r === r2) break; c += Math.sign(c2 - c); r += Math.sign(r2 - r); }
@@ -220,7 +235,7 @@ const BASE = MAP.base.map(([c, r]) => idx(c, r));
 const ENTRY = MAP.entries.map(([c, r]) => idx(c, r)).filter(i => !B3 || PATH[i]);
 const isEntry = i => ENTRY.includes(i) || MAP.entries.some(([c, r]) => idx(c, r) === i);
 const isBase = i => BASE.includes(i);
-for (let i = 0; i < N; i++) MASK0[i] = ROCK[i] || (B3 && !PATH[i]) ? 1 : 0;
+for (let i = 0; i < N; i++) MASK0[i] = ROCK[i] || WATER[i] || (B3 && !PATH[i]) ? 1 : 0;
 // cổng: gộp các ô cổng liền nhau cùng cạnh thành 1 cổng
 const GATES = [];
 for (const i of ENTRY) { const [ox, oz] = outDir(i), g = GATES.find(g => g.ox === ox && g.oz === oz && g.cells.some(j => Math.abs(ci(j) - ci(i)) + Math.abs(ri(j) - ri(i)) === 1));
@@ -231,7 +246,7 @@ const BASEPOS = { x: BASE.reduce((a, i) => a + cx(ci(i)), 0) / BASE.length, z: B
 if (B3) {
   const cand = [];
   for (let i = 0; i < N; i++) {
-    if (PATH[i] || ROCK[i] || isEntry(i) || isBase(i)) continue;
+    if (PATH[i] || ROCK[i] || WATER[i] || BRIDGE[i] || isEntry(i) || isBase(i)) continue;
     let adj = false, sc = 0;
     for (let j = 0; j < N; j++) if (PATH[j]) { const d = Math.hypot(ci(j) - ci(i), ri(j) - ri(i)); if (d < 1.5) adj = true; if (d <= 2.5) sc++; }
     if (adj) cand.push([sc, i]);
@@ -262,9 +277,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 // chất lượng: Cao = vẽ 2-2,5x + bóng 4096; Thấp = vẽ 1x + bóng 1024 (đỡ giật máy yếu). Nhớ lựa chọn nếu trình duyệt cho phép.
 // điện thoại/máy bảng (màn cảm ứng) mặc định chất lượng Thấp cho mượt
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const QKEY = TOUCH ? 'td_q3' : 'td_q2'; let quality = TOUCH ? 'thap' : 'cao'; try { quality = localStorage.getItem(QKEY) || quality; } catch (e) { }
+// máy tính: 3 mức Thấp/Cao/Tối đa, mặc định Tối đa; điện thoại: Thấp/Cao, mặc định Thấp (tránh sập do bộ nhớ)
+const QKEY = TOUCH ? 'td_q3' : 'td_q4'; let quality = TOUCH ? 'thap' : 'max'; try { quality = localStorage.getItem(QKEY) || quality; } catch (e) { }
+if (TOUCH && quality === 'max') quality = 'cao';
+const QNAME = { thap: 'Thấp', cao: 'Cao', max: 'Tối đa' };
 // Nét Cao: vẽ gấp đúng 2 lần điểm ảnh thật (Windows 100-150% thì x2) rồi thu đều, không bị nhòe do thu lẻ; Nét Thấp: đúng 1:1 điểm ảnh thật
-const prFor = q => { const d = devicePixelRatio || 1; if (TOUCH) return q === 'cao' ? Math.min(d, 2) : Math.min(d, 1.5); return q === 'cao' ? Math.min(d <= 1.5 ? d * 2 : d, 3) : Math.min(d, 2); };
+const prFor = q => { const d = devicePixelRatio || 1; if (TOUCH) return q === 'cao' ? Math.min(d, 2) : Math.min(d, 1.5); return q === 'max' ? Math.min(d * 2.5, 4) : q === 'cao' ? Math.min(d <= 1.5 ? d * 2 : d, 3) : Math.min(d, 2); };
+const shadowFor = q => TOUCH ? (q === 'cao' ? 2048 : 1024) : q === 'max' ? (renderer.capabilities.maxTextureSize >= 16384 ? 8192 : 4096) : q === 'cao' ? 4096 : 2048;
 renderer.setPixelRatio(prFor(quality));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // bóng viền gọn, sắc
 document.body.prepend(renderer.domElement);
@@ -305,13 +324,13 @@ function placeCam() {
 }
 const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x4f7a2a, 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 1.7); sun.position.set(-10, 22, 9); scene.add(sun);
-sun.castShadow = true; { const m = TOUCH ? (quality === 'cao' ? 2048 : 1024) : (quality === 'cao' ? 4096 : 2048); sun.shadow.mapSize.set(m, m); } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+sun.castShadow = true; { const m = shadowFor(quality); sun.shadow.mapSize.set(m, m); } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -COLS / 2 - 4, right: COLS / 2 + 4, top: ROWS / 2 + 4, bottom: -ROWS / 2 - 4, near: 1, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
 // bản đồ đêm: trời tối xanh, ánh trăng
 if (DARK) { scene.background.setHex(0x141d36); scene.fog.color.setHex(0x141d36); hemi.color.setHex(0x8fa6e0); hemi.groundColor.setHex(0x1a2433); hemi.intensity = 0.6; sun.color.setHex(0xaec4ff); sun.intensity = 0.75; }
 
 // Nét Cao: khối bo tròn góc, trụ/nón nhiều cạnh hơn cho mượt; Nét Thấp giữ khối đơn giản cho nhẹ máy
-const SM = quality === 'cao' && !(window.matchMedia && matchMedia('(pointer: coarse)').matches); // điện thoại giữ khối đơn giản cho đỡ nóng máy
+const SM = quality !== 'thap' && !(window.matchMedia && matchMedia('(pointer: coarse)').matches); // điện thoại giữ khối đơn giản cho đỡ nóng máy
 function roundBox(r) {
   const g = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), P = g.attributes.position, Nn = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
   const remap = x => Math.abs(Math.abs(x) - 0.25) < 1e-6 ? Math.sign(x) * (0.5 - r * 0.5) : x;
@@ -395,8 +414,12 @@ function grassTex(w, h, base, rep) {
 }
 function fieldTex() {
   // sân: cỏ sáng kẻ ô 2 tông xen kẽ, sợi cỏ thưa, đốm hoa nhỏ
-  const TX = TOUCH ? 2048 : 4096, cw = Math.floor(Math.min(TX / Math.max(COLS, ROWS), Math.sqrt(TX * TX / 2 / N))), w = cw * COLS, h = cw * ROWS, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { g.fillStyle = (r + q) % 2 ? '#bcdc82' : '#b0d276'; g.fillRect(q * cw, r * cw, cw, cw); }
+  const TX = TOUCH ? 2048 : quality === 'max' ? Math.min(8192, renderer.capabilities.maxTextureSize) : 4096, cw = Math.floor(Math.min(TX / Math.max(COLS, ROWS), Math.sqrt(TX * TX / 2 / N))), w = cw * COLS, h = cw * ROWS, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const i = idx(q, r), o = (r + q) % 2; g.fillStyle = SAND[i] ? (o ? '#ecd59a' : '#e3ca8a') : ICE[i] ? (o ? '#dff1fa' : '#cfe7f4') : WATER[i] || BRIDGE[i] ? '#3a9fd0' : o ? '#bcdc82' : '#b0d276'; g.fillRect(q * cw, r * cw, cw, cw); }
+  for (let i = 0; i < N; i++) { const x0 = ci(i) * cw, y0 = ri(i) * cw;
+    if (SAND[i]) for (let k = 0; k < 40; k++) { g.fillStyle = k % 2 ? '#c9ac6a' : '#f6e4b4'; g.beginPath(); g.arc(x0 + Math.random() * cw, y0 + Math.random() * cw, cw / 90 + 1, 0, 7); g.fill(); }
+    if (ICE[i]) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(2, cw / 70); for (let k = 0; k < 4; k++) { const x = x0 + Math.random() * cw, y = y0 + Math.random() * cw; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-0.3, 0.3) * cw, y + rnd(-0.3, 0.3) * cw); g.stroke(); } }
+    if (WATER[i] || BRIDGE[i]) { g.strokeStyle = 'rgba(220,245,255,.6)'; g.lineWidth = Math.max(2, cw / 60); for (let k = 0; k < 3; k++) { const y = y0 + (k + 0.5) / 3 * cw; g.beginPath(); g.moveTo(x0 + cw * 0.15, y); g.quadraticCurveTo(x0 + cw / 2, y - cw * 0.08, x0 + cw * 0.85, y); g.stroke(); } } }
   g.globalAlpha = 0.5;
   for (let k = 0; k < w * h / 1040; k++) { const x = Math.random() * w, y = Math.random() * h; g.strokeStyle = ['#c4e28e', '#9cc664', '#cfe89c'][k % 3]; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-4, 4), y - rnd(8, 16)); g.stroke(); }
   g.globalAlpha = 1;
@@ -457,7 +480,7 @@ instanced('ico', 0x58a832, bushes, ([x, z]) => [[x, 0.16, z], rnd(0, 3), [rnd(0.
 const rocks = scatter(70, 0.8, clearZone);
 instanced('ico', 0x9a9a92, rocks, ([x, z]) => [[x, 0.1, z], rnd(0, 3), [rnd(0.3, 0.7), rnd(0.22, 0.42), rnd(0.3, 0.65)]]);
 // cỏ lau và hoa trên sân (chỉ trang trí, không chặn đường)
-const tufts = Array.from({ length: 70 }, () => [rnd(-COLS / 2 + 0.3, COLS / 2 - 0.3), rnd(-ROWS / 2 + 0.3, ROWS / 2 - 0.3)]);
+const tufts = Array.from({ length: 70 }, () => [rnd(-COLS / 2 + 0.3, COLS / 2 - 0.3), rnd(-ROWS / 2 + 0.3, ROWS / 2 - 0.3)]).filter(([x, z]) => { const i = idx(Math.floor(x + COLS / 2), Math.floor(z + ROWS / 2)); return !SAND[i] && !ICE[i] && !WATER[i] && !BRIDGE[i]; });
 instanced('cone', 0x4d9a28, tufts, ([x, z]) => [[x, 0.08, z], rnd(0, 3), [0.12, 0.18, 0.12]]);
 for (const [col, n] of [[0xffffff, 60], [0xffd23f, 60], [0xff6b8a, 40]]) {
   const fl = Array.from({ length: n }, () => [rnd(-48, 48), rnd(-30, 30)]).filter(([x, z]) => !inField(x, z, -0.5) || Math.random() < 0.5);
@@ -603,6 +626,20 @@ function rockModel(i) {
   scene.add(inkMerge(g, null, 1.04)); PICKS.push(g);
 }
 for (let i = 0; i < N; i++) if (ROCK[i]) rockModel(i);
+if (MAP.river) {
+  const wm = new THREE.MeshLambertMaterial({ color: 0x4fbde8, emissive: 0x0a3a55, transparent: true, opacity: 0.55 }), c0 = Math.min(...MAP.river.cols), c1 = Math.max(...MAP.river.cols);
+  const wp = new THREE.Mesh(new THREE.PlaneGeometry(c1 - c0 + 1, ROWS + 0.6), wm); wp.rotation.x = -Math.PI / 2; wp.position.set((cx(c0) + cx(c1)) / 2, 0.03, 0); scene.add(wp);
+  for (const r of MAP.river.bridges) {
+    const b = new THREE.Group(); b.position.set((cx(c0) + cx(c1)) / 2, 0, cz(r)); scene.add(b); const L = c1 - c0 + 1.4;
+    for (let k = 0; k < Math.round(L / 0.22); k++) part('box', k % 2 ? 0xa0703c : 0x8b5a2b, 0.2, 0.08, 0.92, -L / 2 + 0.11 + k * 0.22, 0.08 + Math.sin(k / (L / 0.22) * Math.PI) * 0.06, 0, b);
+    for (const z of [-0.46, 0.46]) { part('box', 0x6b4423, L, 0.06, 0.06, 0, 0.36, z, b); for (let k = 0; k <= 4; k++) part('box', 0x6b4423, 0.07, 0.3, 0.07, -L / 2 + k * L / 4, 0.22, z, b); }
+    inkMerge(b, null, 1.03);
+  }
+}
+for (let i = 0; i < N; i++) {
+  if (SAND[i] && Math.random() < 0.18) { const g = new THREE.Group(); g.position.set(cx(ci(i)) + rnd(-0.3, 0.3), 0, cz(ri(i)) + rnd(-0.3, 0.3)); part('cyl', 0x5f9a3a, 0.09, 0.32, 0.09, 0, 0.16, 0, g); part('cyl', 0x5f9a3a, 0.06, 0.16, 0.06, 0.08, 0.2, 0, g).rotation.z = -0.9; scene.add(ink(g, 1.06)); }
+  if (ICE[i] && Math.random() < 0.15) { const g = new THREE.Group(); g.position.set(cx(ci(i)) + rnd(-0.3, 0.3), 0, cz(ri(i)) + rnd(-0.3, 0.3)); part('ico', 0xffffff, 0.3, 0.14, 0.26, 0, 0.04, 0, g); part('cone', 0xbfe6f7, 0.08, 0.22, 0.08, 0.06, 0.1, 0.02, g); scene.add(ink(g, 1.05)); }
+}
 for (let i = 0; i < N; i++) if (SLOT[i]) { const g = wallModel(); g.position.set(cx(ci(i)), 0, cz(ri(i))); g.userData.cell = i; scene.add(g); PICKS.push(g); }
 
 // Ô hiển thị khi rê chuột / đường đi
@@ -1513,7 +1550,7 @@ function newGame() {
 }
 const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] || MASK0[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
 function canWall(i) {
-  if (B3 || S.walls[i] || ROCK[i] || isEntry(i) || isBase(i)) return false;
+  if (B3 || S.walls[i] || ROCK[i] || WATER[i] || BRIDGE[i] || isEntry(i) || isBase(i)) return false;
   for (const e of S.enemies) if (e.cur === i || e.tc === i) return false;
   const d = bfs(wallMask(i));
   for (const j of ENTRY) if (d[j] >= 1e9) return false;
@@ -1540,7 +1577,9 @@ function upgrade(t) { const p = upPrice(t); if (!p || S.money < p) return; S.mon
 function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; relight(); ui(); }
 // bản đồ đêm: tháp nằm trong vùng soi của tháp đèn thì bắn đủ tầm
 function relight() { const R = TOWERS.den.range[0] + 0.01; for (const t of S.towers) t.lit = S.towers.some(o => o.type === 'den' && Math.hypot(o.x - t.x, o.z - t.z) <= R); }
-const rng = t => TOWERS[t.type].range[t.lv] * (DARK && !t.lit ? NIGHT : 1);
+const rng = t => TOWERS[t.type].range[t.lv] * (DARK && !t.lit ? NIGHT : 1) * (SAND[t.i] ? TER.sandRange : 1);
+// quái đi trên cát chậm lại, trên băng trượt nhanh (dơi bay nên không bị ảnh hưởng)
+const terSpd = e => { if (e.type === 'doi') return 1; const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return 1; const i = idx(c, r); return SAND[i] ? TER.sandSpd : ICE[i] ? TER.iceSpd : 1; };
 
 function drawPath() {
   // đường đất từ mọi cổng tới căn cứ (đổi khi xây tường)
@@ -1663,7 +1702,7 @@ function update(dt) {
   // quái di chuyển
   for (const e of S.enemies) {
     if (e.dead) continue;
-    let step = e.speed * dt * skillTick(e, dt) * statusTick(e, dt); if (e.dead) continue;
+    let step = e.speed * dt * skillTick(e, dt) * statusTick(e, dt) * terSpd(e); if (e.dead) continue;
     if (e.type === 'doi') {
       const dx = BASEPOS.x - e.x, dz = BASEPOS.z - e.z, d = Math.hypot(dx, dz);
       if (d > 1e-4) e.g.rotation.y = Math.atan2(dx, dz);
@@ -1808,7 +1847,7 @@ function fire(t, tg) {
     else { g = part('sph', 0x222222, 0.22, 0.22, 0.22); sp = 8; arc = 1.6; }
     flashAt(sx, sy, sz, 0xffcc66, 0.45); for (let k = 0; k < 3; k++) smoke(sx, sy, sz, 0x9a9088, 0.25);
   }
-  else if (t.type === 'sung') { g = part('box', T.pc, 0.05, 0.05, 0.35, 0, 0, 0, null, 0xaa8800); sp = 22; flashAt(sx, sy - 0.15, sz, 0xffe066, 0.25); if (quality === 'cao') burst(t.x + Math.cos(ang) * 0.2, sy - 0.1, t.z - Math.sin(ang) * 0.2, 0xe0b040, 1, 1.4, 0.45, 0.045, 9, 0x443300); }
+  else if (t.type === 'sung') { g = part('box', T.pc, 0.05, 0.05, 0.35, 0, 0, 0, null, 0xaa8800); sp = 22; flashAt(sx, sy - 0.15, sz, 0xffe066, 0.25); if (quality !== 'thap') burst(t.x + Math.cos(ang) * 0.2, sy - 0.1, t.z - Math.sin(ang) * 0.2, 0xe0b040, 1, 1.4, 0.45, 0.045, 9, 0x443300); }
   else { g = part(lv === 2 ? 'cone' : 'box', [0xcfd8dc, 0xb0bec5, 0x7fe9ff][lv], 0.06, lv === 2 ? 0.35 : 0.3, 0.12, 0, 0, 0, null, lv === 2 ? 0x2288aa : 0); sp = 11; arc = 0.6; spin = true; }
   g.position.set(sx, sy, sz); scene.add(g);
   const d = Math.hypot(tg.x - sx, tg.z - sz);
@@ -1887,11 +1926,11 @@ $('bSpeed').onclick = () => { S.speed = S.speed === 3 ? 1 : S.speed + 1; ui(); }
 function setQuality(q) {
   quality = q; try { localStorage.setItem(QKEY, q); } catch (e) { }
   renderer.setPixelRatio(prFor(q));
-  const m = TOUCH ? (q === 'cao' ? 2048 : 1024) : (q === 'cao' ? 4096 : 2048); sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  $('bQual').textContent = 'Nét: ' + (q === 'cao' ? 'Cao' : 'Thấp'); resize();
+  const m = shadowFor(q); sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  $('bQual').textContent = 'Nét: ' + QNAME[q]; resize();
 }
-$('bQual').onclick = () => setQuality(quality === 'cao' ? 'thap' : 'cao');
-$('bQual').textContent = 'Nét: ' + (quality === 'cao' ? 'Cao' : 'Thấp');
+$('bQual').onclick = () => setQuality(TOUCH ? (quality === 'cao' ? 'thap' : 'cao') : ({ thap: 'cao', cao: 'max', max: 'thap' })[quality] || 'max');
+$('bQual').textContent = 'Nét: ' + (QNAME[quality] || 'Cao');
 const shakeTxt = () => { $('bShake').textContent = 'Rung: ' + (shakeOn ? 'Bật' : 'Tắt'); };
 $('bShake').onclick = () => { shakeOn = !shakeOn; if (!shakeOn) shakeT = shakeA = 0; try { localStorage.setItem('td_rung', shakeOn ? 'bat' : 'tat'); } catch (e) { } shakeTxt(); };
 shakeTxt();
@@ -1904,6 +1943,7 @@ function tapCell(i) {
   const t = S.towerAt[i];
   if (t) { setTool(null); select(t); return; }
   if (ROCK[i]) { select(null); return flash('Tảng đá: không xây, không bán được'); }
+  if (WATER[i] || BRIDGE[i]) { select(null); return flash(WATER[i] ? 'Sông: không xây được' : 'Cầu: không xây được'); }
   const tool = S.tool;
   if (B3) {
     // chế độ Không tường: chỉ đặt tháp lên bệ cố định
@@ -1974,7 +2014,7 @@ function showGhost(i) {
   const up = i >= 0 && (S.walls[i] || SLOT[i] || ROCK[i]);
   hov.visible = i >= 0 && !S.over; if (hov.visible) hov.position.set(cx(i % COLS), up ? 0.68 : 0.03, cz((i / COLS) | 0));
   if (i < 0 || !S.tool || S.over) { ghost.visible = false; return; }
-  const ok = ROCK[i] ? false : B3 ? SLOT[i] && !S.towerAt[i] && S.tool !== 'wall' : S.tool === 'wall' ? !S.walls[i] && canWall(i) : !S.towerAt[i] && (S.walls[i] || canWall(i));
+  const ok = ROCK[i] || WATER[i] || BRIDGE[i] ? false : B3 ? SLOT[i] && !S.towerAt[i] && S.tool !== 'wall' : S.tool === 'wall' ? !S.walls[i] && canWall(i) : !S.towerAt[i] && (S.walls[i] || canWall(i));
   ghost.visible = true; ghost.position.set(cx(i % COLS), S.tool !== 'wall' && up ? 0.9 : 0.31, cz((i / COLS) | 0));
   ghost.material.color.setHex(ok ? 0x7bd88f : 0xff5f56);
 }
