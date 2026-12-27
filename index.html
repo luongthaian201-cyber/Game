@@ -75,7 +75,8 @@ button:disabled{opacity:.45;cursor:default}
 #rot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:var(--panel);border-radius:14px;text-align:center;padding:16px 20px;font-weight:600;max-width:80vw}
 @media (orientation:portrait) and (max-width:700px){#rot{display:grid}}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600}
-@media (max-width:1400px){#title{display:none}}
+@media (max-width:1600px){#title{display:none}}
+@media (min-width:701px) and (max-width:1360px) and (min-height:501px){#top{gap:6px}.stat{padding:6px 8px}}
 @media (max-width:700px){#panel{width:200px;top:56px;padding:10px}.stat{padding:4px 8px;font-size:13px}#title{font-size:14px}}
 /* điện thoại nằm ngang: thanh trên và thanh công cụ gọn lại để chừa chỗ cho bản đồ */
 @media (max-height:500px){#title{display:none}#top{gap:5px;padding:5px max(8px,env(safe-area-inset-left))}.stat{padding:3px 8px;font-size:12px;min-height:34px}
