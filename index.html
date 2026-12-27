@@ -144,7 +144,7 @@ const CFG = {
   hpPerWave: 0.09,             // máu quái x(1 + hpPerWave) mỗi lượt (lũy kế)
   wave1: 10, addEvery: 2,       // lượt 1 có 10 quái, cứ 2 lượt thêm 1 con
   spawnGap: 0.8, waveDelay: 8, firstDelay: 20,
-  tierHp: [1, 3, 9], tierScale: [0.55, 0.78, 1.0], tierBaseDmg: [1, 3, 5], bossBaseDmg: 10,
+  tierHp: [1, 3, 9], tierScale: [0.55, 0.78, 1.0], tierBaseDmg: [1, 3, 5], bossBaseDmg: 10, bossHp: 20,
 };
 const ENEMIES = {
   zombie: { names: ['Zombie', 'Zombie to', 'Zombie khổng lồ'], hp: 100, speed: 1.0, armor: 1, reward: 10 },
@@ -174,7 +174,7 @@ const ENEMIES = {
   bom:    { names: ['Quái bom', 'Bom lớn', 'Bom gai'], hp: 80, speed: 1.0, armor: 1, reward: 8 },               // chết nổ làm tháp gần ngừng bắn
 };
 // đặc tính quái mới (thời gian tính bằng giây, khoảng cách bằng ô)
-const SK = { healEvery: 3, healPct: 0.1, healR: 1.5, hatchN: 3, ghostCycle: 5.5, ghostHide: 1.5, rageHp: 0.5, rageMul: 2,
+const SK = { healEvery: 3, healPct: 0.1, healBoss: 0.02, antiHeal: 0.5, healR: 1.5, hatchN: 3, ghostCycle: 5.5, ghostHide: 1.5, rageHp: 0.5, rageMul: 2,
   shellCycle: 7, shellT: 2, shellDmg: 0.3, jumpEvery: 3, jumpT: 0.35, robotZap: 2, swarm: 4, snakeBoom: 0.5,
   steal: [30, 90, 270], reviveHp: 0.5, reviveT: 2, drumR: 1.5, drumMul: 1.3, bombR: 1.5, bombStun: 2 };
 const TOWERS = {
@@ -1927,7 +1927,7 @@ function makeWave(w) {
   const mul = Math.pow(1 + CFG.hpPerWave, w - 1);  // tăng lũy kế mỗi lượt
   for (const s of list) { const E = ENEMIES[s.type]; s.hp = E.hp * CFG.tierHp[s.tier] * mul; s.reward = Math.round(E.reward * CFG.tierHp[s.tier]); }
   // boss: mặc định mỗi 50 lượt; chế độ Đua boss: mỗi 10 lượt, thưởng gấp 5 tiền cả lượt thường
-  if (w % (MODE.boss ? 10 : 50) === 0) { const rw = list.reduce((a, s) => a + s.reward, 0); list.push({ type: pick(), tier: 2, boss: true, hp: list.reduce((a, s) => a + s.hp, 0), reward: MODE.boss ? rw * 5 : rw }); }
+  if (w % (MODE.boss ? 10 : 50) === 0) { const rw = list.reduce((a, s) => a + s.reward, 0); const bt = pick(); list.push({ type: bt, tier: 2, boss: true, hp: ENEMIES[bt].hp * CFG.bossHp * mul, reward: MODE.boss ? rw * 5 : rw }); }
   return list;
 }
 function startWave() {
@@ -1997,7 +1997,7 @@ function skillTick(e, dt) {
   if (T === 'xacuop' && e.down > 0) { e.down -= dt; if (e.down <= 0) { e.hide = false; e.A.body.rotation.x = 0; floatText(e.x, 1.4, e.z, 'Sống lại!', '#7bff9a'); } return 0; }
   if (T === 'thodan' && Math.random() < dt * 0.8) wave(e.x, e.z, SK.drumR, 0xffa94d);
   if (T === 'phap') { e.hT = (e.hT ?? SK.healEvery) - dt; if (e.hT <= 0) { e.hT = SK.healEvery; let n = 0;
-    for (const o of S.enemies) if (!o.dead && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 <= SK.healR ** 2 && o.hp < o.maxHp) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * SK.healPct); n++; }
+    for (const o of S.enemies) if (!o.dead && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 <= SK.healR ** 2 && o.hp < o.maxHp) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * (o.boss ? SK.healBoss : SK.healPct) * (o.burnT > 0 || S.time - (o.cloudAt ?? -9) < 0.5 ? SK.antiHeal : 1)); n++; }
     if (n) { wave(e.x, e.z, SK.healR, 0x66ff88); burst(e.x, 1, e.z, 0x7bff9a, 6, 1.5, 0.5, 0.06, 0, 0x22aa44); } } }
   if (T === 'ma') { e.gT = (e.gT ?? Math.random() * SK.ghostCycle) + dt; e.hide = e.gT % SK.ghostCycle > SK.ghostCycle - SK.ghostHide; e.A.body.visible = !e.hide || ((S.time * 12) | 0) % 5 === 0; }
   if (T === 'heo' && e.hp < e.maxHp * SK.rageHp) { if (!e.rage) { e.rage = true; floatText(e.x, 1.4, e.z, 'Nổi điên!', '#ff6655'); } return SK.rageMul; }
@@ -2119,7 +2119,7 @@ function statusTick(e, dt) {
   if (e.type !== 'doi') { const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) { const i = idx(c, r); if (ADJG[i]) hurt(e, PW.spikeDps * dt, 'gai', null, true); if (ADJB[i]) k *= 1 - PW.mudSlow; } }
   if (e.burnT > 0 && e.burnSp && Math.random() < dt) { const o = nearTo(e, 0.9, 1)[0]; if (o && !(o.burnT > 0)) burn(o, e.burnD, 3, e.burnBy, 1); }
   if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnD * dt, 'lua', e.burnBy, true); if (Math.random() < dt * 8) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xff8a1a, 1, 1, 0.35, 0.07, -2, 0xff5500); }
-  for (const c of S.clouds || []) if ((e.x - c.x) ** 2 + (e.z - c.z) ** 2 <= c.r * c.r) { hurt(e, c.d * dt, 'doc', c.by, true); if (c.shred) e.shredT = Math.max(e.shredT || 0, 0.5); if (c.plag) { e.plagT = Math.max(e.plagT || 0, 1); e.plagD = c.d; e.plagBy = c.by; } }
+  for (const c of S.clouds || []) if ((e.x - c.x) ** 2 + (e.z - c.z) ** 2 <= c.r * c.r) { e.cloudAt = S.time; hurt(e, c.d * dt, 'doc', c.by, true); if (c.shred) e.shredT = Math.max(e.shredT || 0, 0.5); if (c.plag) { e.plagT = Math.max(e.plagT || 0, 1); e.plagD = c.d; e.plagBy = c.by; } }
   return k;
 }
 function cloudTick(dt) {
@@ -2534,7 +2534,7 @@ $('bNew').onclick = () => { if (Date.now() - newT < 2500) { try { localStorage.r
 
 // ================= CÀI ĐẶT CHỈ SỐ =================
 const GEN = [['startMoney', 'Vàng khởi đầu', 1], ['baseHp', 'Máu căn cứ', 1], ['wallCost', 'Giá tường', 1], ['sellRate', 'Bán tháp hoàn lại (%)', 100],
-  ['hpPerWave', 'Máu quái tăng mỗi lượt (%)', 100], ['wave1', 'Số quái lượt 1', 1], ['addEvery', 'Cứ mấy lượt thêm 1 quái', 1], ['waveDelay', 'Nghỉ giữa các lượt (giây)', 1]];
+  ['hpPerWave', 'Máu quái tăng mỗi lượt (%)', 100], ['bossHp', 'Máu boss = mấy lần quái thường', 1], ['wave1', 'Số quái lượt 1', 1], ['addEvery', 'Cứ mấy lượt thêm 1 quái', 1], ['waveDelay', 'Nghỉ giữa các lượt (giây)', 1]];
 const TWF = [['dmg', 'Sát thương'], ['rate', 'Tốc bắn (phát/giây)'], ['range', 'Tầm bắn (ô)'], ['splash', 'Phạm vi nổ (ô)'], ['chain', 'Số mục tiêu']];
 const r2 = v => Math.round(v * 1000) / 1000;
 const inp = (id, v) => `<input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${r2(v)}">`;
