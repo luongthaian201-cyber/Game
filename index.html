@@ -35,6 +35,12 @@ button:disabled{opacity:.45;cursor:default}
 .tool span{font-size:12px;font-weight:600;white-space:nowrap}
 .tool small{font-size:12px;color:var(--acc)}
 .tool.on{border-color:var(--acc);background:#5a3a1e}
+#skb{position:fixed;left:10px;top:64px;display:flex;flex-direction:column;gap:6px;z-index:5}
+#skb .kp{background:var(--panel);border-radius:10px;padding:4px 8px;font-size:12px;font-weight:600;text-align:center}
+#skb button{position:relative;width:58px;height:52px;font-size:24px;padding:0;background:var(--panel)}
+#skb button b{position:absolute;right:3px;bottom:1px;font-size:12px}
+#skb button.on{outline:3px solid #ffd34d}#skb button:disabled{opacity:.4}
+@media (max-height:500px){#skb{top:46px;gap:4px}#skb button{width:46px;height:40px;font-size:19px}}
 #panel{position:fixed;right:10px;top:64px;width:230px;background:var(--panel);border-radius:14px;padding:12px;display:none}
 #panel h3{margin:0 0 4px;font-size:17px}
 #panel .lv{color:var(--acc);font-size:13px;margin-bottom:6px}
@@ -104,12 +110,14 @@ button:disabled{opacity:.45;cursor:default}
 </div>
 <div id="msg"></div>
 <div id="bar"></div>
+<div id="skb"></div>
 <div id="panel">
   <h3 id="pName"></h3>
   <div class="lv" id="pLv"></div>
   <table id="pStats"></table>
   <div id="pPow"></div>
   <div class="row"><button id="bUp">Nâng cấp</button><button id="bSell">Bán</button></div>
+  <div class="row" style="margin-top:6px"><button id="bAuto">Tự nâng cấp: Tắt</button></div>
 </div>
 <div id="set"><div class="box"><h2>Cài đặt chỉ số</h2><p class="note">Thay đổi áp dụng khi bắt đầu ván mới. Bấm "Lưu & chơi ván mới" sẽ xóa ván đang chơi.</p><div id="setBody"></div><div class="row"><button id="sSave">Lưu &amp; chơi ván mới</button><button id="sDef">Khôi phục mặc định</button><button id="sClose">Đóng</button></div></div></div>
 <div id="menu"><div class="box"><h2>Chọn bản đồ &amp; chế độ</h2><p class="note">Mỗi bản đồ và chế độ lưu tiến trình riêng. Đổi bản đồ sẽ tải lại trang.</p><div id="menuBody"></div><div class="row"><button id="mGo">Vào chơi</button><button id="mClose">Đóng</button></div></div></div>
@@ -1619,6 +1627,9 @@ const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, 
 // ================= THĂNG HOA + CƯỜNG HÓA (duyệt 27/12) =================
 // asc: giá cấp 4 = hệ số x giá gốc; ascDmg: sát thương cấp 4 so với cấp 3; sao thứ n giá n x giá gốc, +starDmg mỗi sao
 // sk: kỹ năng kéo dài skT giây, hồi skCd giây, tự dùng; vet: [số mạng, cộng sát thương, tên bậc, màu]
+// kỹ năng tích lũy: giết đủ KS.need quái được 1 thẻ kỹ năng ngẫu nhiên, thẻ cộng dồn tối đa KS.max mỗi loại
+const KS = { need: 40, max: 9, bomR: 1.5, bomX: 15, freezeT: 4, markT: 15, markK: 1.5 };
+const SKL = { bom: ['💣', 'Thả bom', 'Chạm vào bản đồ để thả bom'], bang: ['❄️', 'Đóng băng cả bản đồ'], dau: ['🎯', 'Đánh dấu quái', 'Chạm vào quái để đánh dấu'] };
 const PW = { asc: 4, ascDmg: 1.6, starDmg: 0.1, starMax: 5, skT: 5, skCd: 60, skFirst: 4,
   vet: [[50, 0.05, 'Đồng', '#e0a060'], [200, 0.10, 'Bạc', '#dfe6ee'], [500, 0.15, 'Vàng', '#ffd34d']],
   gemP: 0.03, gemBurnT: 3, gemBurn: 0.3, gemSlow: 0.3, gemSlowT: 2, gemShred: 1.3, gemShredT: 2, gemChain: 2, gemChainDmg: 0.3,
@@ -1694,7 +1705,34 @@ function gemHit(e, by) {
   else if (g === 'set' && !by._gz) { by._gz = 1; const l = nearTo(e, 1.5, PW.gemChain), pts = [new THREE.Vector3(e.x, 0.6, e.z)]; for (const o of l) { hurt(o, dmgOf(by) * PW.gemChainDmg, 'dien', by); pts.push(new THREE.Vector3(o.x, 0.6, o.z)); } if (pts.length > 1) bolt(pts, 0xfff27a); by._gz = 0; }
 }
 // tháp hạ quái: tích mạng (cựu binh), có thể rơi ngọc
+function skUi() {
+  const b = $('skb'); if (!b || !S) return;
+  b.innerHTML = `<div class="kp">💀 ${S.kp}/${KS.need}</div>` + Object.entries(SKL).map(([k, v]) => `<button data-s="${k}" title="${v[1]}" class="${S.aim === k ? 'on' : ''}" ${S.sk[k] ? '' : 'disabled'}>${v[0]}<b>${S.sk[k]}</b></button>`).join('');
+}
+function useSkill(k) {
+  if (S.over || !(S.sk[k] > 0)) return;
+  if (k === 'bang') {
+    S.sk.bang--; for (const e of S.enemies) if (!e.dead) { stun(e, KS.freezeT); burst(e.x, 0.6 * e.size + 0.3, e.z, 0xdff6ff, 4, 1.5, 0.5, 0.08, 2, 0x335566); }
+    flash('❄️ Đóng băng cả bản đồ ' + KS.freezeT + ' giây'); shake(0.15); skUi(); return;
+  }
+  S.aim = S.aim === k ? null : k; if (S.aim) flash(SKL[k][2]); skUi();
+}
+function useAim(i) {
+  const k = S.aim, x = cx(ci(i)), z = cz(ri(i)); S.aim = null;
+  if (k === 'bom') {
+    const d = KS.bomX * ENEMIES.zombie.hp * Math.pow(1 + CFG.hpPerWave, Math.max(0, S.wave - 1));
+    for (const e of [...S.enemies]) if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= KS.bomR ** 2) hurt(e, d, 'kn');
+    boom(x, z, KS.bomR, 0xff7733); wave(x, z, KS.bomR, 0xffaa33); burst(x, 0.4, z, 0x3a2a20, 18, 4, 0.7, 0.14); shake(0.3); S.sk.bom--;
+  } else if (k === 'dau') {
+    let b = null, bd = 2.25; for (const e of S.enemies) { if (e.dead) continue; const dd = (e.x - x) ** 2 + (e.z - z) ** 2; if (dd < bd) { bd = dd; b = e; } }
+    if (!b) { flash('Không có quái ở chỗ đó'); S.aim = k; return skUi(); }
+    b.markT = KS.markT; S.sk.dau--; floatText(b.x, 1.6 * b.size + 0.6, b.z, '🎯 +' + Math.round((KS.markK - 1) * 100) + '% sát thương', '#ff6655');
+  }
+  skUi();
+}
 function onKill(e, by) {
+  if (++S.kp >= KS.need) { S.kp -= KS.need; const ks = Object.keys(SKL).filter(k => S.sk[k] < KS.max); if (ks.length) { const k = ks[(Math.random() * ks.length) | 0]; S.sk[k]++; flash('Nhận thẻ kỹ năng: ' + SKL[k][0] + ' ' + SKL[k][1]); } }
+  skUi();
   if (by) { const v0 = vetLv(by); by.kills = (by.kills || 0) + 1; const v1 = vetLv(by); if (v1 > v0) { floatText(by.x, 2.2, by.z, 'Cựu binh ' + PW.vet[v1][2] + '!', PW.vet[v1][3]); if (S.sel === by) select(by); } }
   if (Math.random() < PW.gemP * (CARD.gem ? 2 : 1)) { const ks = Object.keys(GEMS), g = ks[(Math.random() * ks.length) | 0]; S.gems[g] = (S.gems[g] || 0) + 1; floatText(e.x, 1.8 * e.size + 0.6, e.z, GEMS[g][0] + ' ' + GEMS[g][1], '#bff6ff'); }
 }
@@ -1843,9 +1881,9 @@ function newGame() {
   if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) { scene.remove(t.g); if (t.arw) scene.remove(t.arw); } }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0,
-    zones: [], clouds: [], gems: {}, cards: [], offer: null, wallT: new Array(N).fill(0), rallyT: 0 };
+    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, aim: null, autoT: 0, wallT: new Array(N).fill(0), rallyT: 0 };
   calcCards(); calcWallAdj(); if ($('cards')) $('cards').style.display = 'none';
-  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); $('over').style.display = 'none';
+  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); $('over').style.display = 'none';
 }
 const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] || MASK0[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
 function canWall(i) {
@@ -1885,7 +1923,7 @@ const upPrice = t => { if (t.type === 'den') return 0; const c = TOWERS[t.type].
 function upgrade(t, br) {
   const p = upPrice(t); if (!p || S.money < p) return; S.money -= p; t.spent += p; let txt;
   if (t.lv < 2) { t.lv++; txt = 'Cấp ' + (t.lv + 1); } else if (t.br < 0) { t.br = br ?? (t.i % 2); t.skCd = PW.skFirst; txt = 'Cấp 4: ' + ASC[t.type][t.br][0]; } else { t.star = (t.star || 0) + 1; txt = '★'.repeat(t.star); }
-  buildTowerMesh(t); burst(t.x, 1, t.z, 0xffcc33, 16, 3, 0.7, 0.1, 9, 0x664400); wave(t.x, t.z, 1.2, 0xffcc33); floatText(t.x, 2, t.z, txt, '#ffe08a'); ui(); select(t);
+  buildTowerMesh(t); burst(t.x, 1, t.z, 0xffcc33, 16, 3, 0.7, 0.1, 9, 0x664400); wave(t.x, t.z, 1.2, 0xffcc33); floatText(t.x, 2, t.z, txt, '#ffe08a'); ui(); if (!t.autoUp || S.sel === t) select(t);
 }
 function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); if (t.arw) scene.remove(t.arw); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; relight(); ui(); }
 // bản đồ đêm: tháp nằm trong vùng soi của tháp đèn thì bắn đủ tầm
@@ -1951,6 +1989,7 @@ function hurt(e, dmg, src, by, tick) {
   if (e.type === 'robot' && src === 'dien') k = SK.robotZap;
   if (src === 'tia' || src === 'xg') k = 1;
   if (e.shredT > 0) k *= PW.shred;
+  if (e.markT > 0) k *= KS.markK;
   if (e.brit && e.slowT > 0) k *= PW.brittle;
   if (e.type === 'rua' && e.shell) k *= SK.shellDmg;
   if (e.type === 'ran' && src === 'no') k *= SK.snakeBoom;
@@ -2024,6 +2063,8 @@ function chainFrom(first, n, hop) {
 
 function update(dt) {
   S.time += dt;
+  // tự nâng cấp: tháp bật tự nâng sẽ nâng khi đủ vàng (rẻ nhất trước); tới cấp 4 dừng để người chơi chọn nhánh
+  if ((S.autoT -= dt) <= 0) { S.autoT = 0.5; for (;;) { let b = null, bp = 1e9; for (const t of S.towers) { if (!t.auto || (t.lv === 2 && t.br < 0)) continue; const p = upPrice(t); if (p && p <= S.money && p < bp) { bp = p; b = t; } } if (!b) break; b.autoUp = 1; upgrade(b); b.autoUp = 0; } }
   // lượt
   if (S.queue.length) { S.spawnT -= dt; if (S.spawnT <= 0) { spawn(S.queue.shift()); S.spawnT = CFG.spawnGap; } }
   for (const st of S.streams) { st.t -= dt; if (st.t <= 0 && st.q.length) { spawn(st.q.shift()); st.t = CFG.spawnGap; } }
@@ -2114,6 +2155,7 @@ function statusTick(e, dt) {
   if (e.slowT > 0) { e.slowT -= dt; k = 1 - e.slowK; if (e.slowT <= 0) e.brit = 0; if (Math.random() < dt * 4) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xdff6ff, 1, 0.8, 0.4, 0.05, 2, 0x335566); } else e.slowK = 0;
   if (e.stunT > 0) { e.stunT -= dt; k = 0; }
   if (e.shredT > 0) e.shredT -= dt;
+  if (e.markT > 0) { e.markT -= dt; if (Math.random() < dt * 6) burst(e.x, 0.9 * e.size + 0.4, e.z, 0xff3344, 1, 0.8, 0.4, 0.06, -1, 0xaa0011); }
   if (e.plagT > 0) e.plagT -= dt;
   if (e.poisT > 0) { e.poisT -= dt; hurt(e, e.poisD * dt, 'doc', e.poisBy, true); }
   if (e.type !== 'doi') { const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) { const i = idx(c, r); if (ADJG[i]) hurt(e, PW.spikeDps * dt, 'gai', null, true); if (ADJB[i]) k *= 1 - PW.mudSlow; } }
@@ -2297,7 +2339,7 @@ function enemyInfoTick(t, force) {
 function select(o) {
   S.sel = o; const p = $('panel');
   if (!o) { p.style.display = 'none'; ring.visible = false; powPanel(null); return; }
-  p.style.display = 'block';
+  p.style.display = 'block'; $('bAuto').style.display = o.type && o.type !== 'den' ? '' : 'none'; if (o.type) $('bAuto').textContent = 'Tự nâng cấp: ' + (o.auto ? 'Bật' : 'Tắt') + (o.auto && o.lv === 2 && o.br < 0 ? ' (chọn nhánh cấp 4)' : '');
   if (o.wall !== undefined) {
     $('pName').textContent = 'Tường'; $('pLv').textContent = 'Chặn đường quái. Đặt tháp lên trên tường.'; $('pStats').innerHTML = '';
     $('bUp').style.display = 'none'; $('bSell').textContent = 'Bán +' + Math.round((CFG.wallCost + (S.wallT[o.wall] ? PW.wallUp : 0)) * CFG.sellRate); ring.visible = false; powPanel(o); return;
@@ -2319,6 +2361,7 @@ function select(o) {
   ring.visible = true; ring.position.x = o.x; ring.position.z = o.z; ring.scale.setScalar(rng(o));
   powPanel(o);
 }
+$('bAuto').onclick = () => { const o = S.sel; if (!o || !o.type) return; o.auto = !o.auto; S.autoT = 0; select(o); };
 $('bUp').onclick = () => { if (S.sel && S.sel.type) upgrade(S.sel); };
 $('pPow').addEventListener('click', ev => {
   const b = ev.target.closest('button'); const o = S.sel; if (!b || !o || b.disabled) return;
@@ -2326,6 +2369,7 @@ $('pPow').addEventListener('click', ev => {
   else if (b.dataset.g) { const g = b.dataset.g; if (!(S.gems[g] > 0)) return; S.gems[g]--; if (o.gem) S.gems[o.gem] = (S.gems[o.gem] || 0) + 1; o.gem = g; burst(o.x, 1.2, o.z, GEMS[g][3], 10, 2, 0.5, 0.08, 4); floatText(o.x, 2, o.z, GEMS[g][0] + ' ' + GEMS[g][1], '#bff6ff'); select(o); }
   else if (b.dataset.w && o.wall !== undefined) { if (S.money < PW.wallUp || S.wallT[o.wall]) return; S.money -= PW.wallUp; S.wallT[o.wall] = +b.dataset.w; calcWallAdj(); wallDeco(o.wall); burst(cx(ci(o.wall)), 0.6, cz(ri(o.wall)), b.dataset.w === '1' ? 0xb8bcc4 : 0x6b4a2b, 8, 2, 0.4, 0.08); select(o); ui(); }
 });
+$('skb').addEventListener('click', ev => { const b = ev.target.closest('[data-s]'); if (b && !b.disabled) useSkill(b.dataset.s); });
 $('cardBody').addEventListener('click', ev => { const b = ev.target.closest('[data-c]'); if (b) pickCard(+b.dataset.c); });
 $('bPerm').onclick = () => { permPanel(); $('perm').style.display = 'grid'; S.paused = true; ui(); };
 $('permClose').onclick = () => { $('perm').style.display = 'none'; S.paused = false; if (S.sel) select(S.sel); ui(); };
@@ -2355,6 +2399,7 @@ $('bAgain').onclick = () => newGame();
 
 function tapCell(i) {
   if (S.over) return;
+  if (S.aim) return useAim(i);
   const t = S.towerAt[i];
   if (t) { setTool(null); select(t); return; }
   if (ROCK[i]) { select(null); return flash('Tảng đá: không xây, không bán được'); }
@@ -2506,8 +2551,8 @@ function saveGame() {
   if (!S || S.over) return;
   const d = { v: 1, cols: COLS, rows: ROWS, money: S.money, hp: S.hp, wave: S.wave, countdown: S.countdown,
     walls: S.walls.map((w, i) => w ? i : -1).filter(i => i >= 0),
-    towers: S.towers.map(t => ({ type: t.type, lv: t.lv, i: t.i, spent: t.spent, br: t.br, star: t.star, kills: t.kills, gem: t.gem })),
-    gems: S.gems, cards: S.cards, offer: S.offer, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0),
+    towers: S.towers.map(t => ({ type: t.type, lv: t.lv, i: t.i, spent: t.spent, br: t.br, star: t.star, kills: t.kills, gem: t.gem, auto: !!t.auto })),
+    gems: S.gems, cards: S.cards, offer: S.offer, kp: S.kp, sk: S.sk, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0),
     enemies: S.enemies.filter(e => !e.dead).map(e => ({ type: e.type, tier: e.tier, boss: e.boss, hp: e.hp, maxHp: e.maxHp, reward: e.reward, x: e.x, z: e.z, cur: e.cur, tc: e.tc })),
     pending: [...S.queue, ...S.streams.flatMap(st => st.q)] };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
@@ -2517,9 +2562,9 @@ function loadGame() {
   if (!d || d.v !== 1 || d.cols !== COLS || d.rows !== ROWS) return false;
   try {
     for (const i of d.walls) placeWall(i);
-    for (const o of d.towers) { const t = placeTower(o.i, o.type); Object.assign(t, { lv: o.lv, spent: o.spent, br: o.br ?? -1, star: o.star || 0, kills: o.kills || 0, gem: o.gem || null }); buildTowerMesh(t); }
+    for (const o of d.towers) { const t = placeTower(o.i, o.type); Object.assign(t, { lv: o.lv, spent: o.spent, br: o.br ?? -1, star: o.star || 0, kills: o.kills || 0, gem: o.gem || null, auto: !!o.auto }); buildTowerMesh(t); }
     for (const x of d.wallT || []) { const i = x >> 2; if (S.walls[i]) { S.wallT[i] = x & 3; wallDeco(i); } } calcWallAdj();
-    S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
+    S.kp = d.kp || 0; S.sk = Object.assign({ bom: 0, bang: 0, dau: 0 }, d.sk || {}); skUi(); S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
     for (const o of d.enemies) { spawn(o); const e = S.enemies[S.enemies.length - 1]; Object.assign(e, { hp: o.hp, maxHp: o.maxHp, x: o.x, z: o.z, cur: o.cur, tc: o.tc }); e.g.position.set(e.x, 0, e.z); }
     if (d.pending && d.pending.length) S.streams.push({ q: d.pending, t: 0 });
     Object.assign(S, { money: d.money, hp: d.hp, wave: d.wave, countdown: d.countdown });
