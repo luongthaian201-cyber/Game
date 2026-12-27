@@ -1,14 +1,16 @@
 {
   "name": "thu-thanh-khe-nui",
   "productName": "Thu thanh khe nui",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Thủ thành khe núi - bản máy tính",
   "author": "luongthaian201-cyber",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win dir --x64 --publish never && makensis -V2 -INPUTCHARSET UTF8 -DVERSION=$npm_package_version -DICON=dist/.icon-ico/icon.ico cai-dat.nsi"
+    "build": "electron-builder --win dir --x64 --publish never && makensis -V2 -INPUTCHARSET UTF8 -DVERSION=$npm_package_version -DICON=dist/.icon-ico/icon.ico cai-dat.nsi",
+    "goi-va": "electron-builder --win dir --x64 --publish never && makensis -V2 -INPUTCHARSET UTF8 -DVERSION=$npm_package_version -DICON=dist/.icon-ico/icon.ico goi-va.nsi",
+    "cap-nhat": "node tao-cap-nhat.js"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -22,6 +24,7 @@
     ],
     "files": [
       "main.js",
+      "cap-nhat.js",
       {
         "from": "..",
         "to": "game",
