@@ -1724,7 +1724,7 @@ function useAim(i) {
     for (const e of [...S.enemies]) if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= KS.bomR ** 2) hurt(e, d, 'kn');
     boom(x, z, KS.bomR, 0xff7733); wave(x, z, KS.bomR, 0xffaa33); burst(x, 0.4, z, 0x3a2a20, 18, 4, 0.7, 0.14); shake(0.3); S.sk.bom--;
   } else if (k === 'dau') {
-    let b = null, bd = 2.25; for (const e of S.enemies) { if (e.dead) continue; const dd = (e.x - x) ** 2 + (e.z - z) ** 2; if (dd < bd) { bd = dd; b = e; } }
+    let b = S.aimE && !S.aimE.dead ? S.aimE : null, bd = b ? 0 : 2.25; S.aimE = null; for (const e of S.enemies) { if (e.dead) continue; const dd = (e.x - x) ** 2 + (e.z - z) ** 2; if (dd < bd) { bd = dd; b = e; } }
     if (!b) { flash('Không có quái ở chỗ đó'); S.aim = k; return skUi(); }
     b.markT = KS.markT; S.sk.dau--; floatText(b.x, 1.6 * b.size + 0.6, b.z, '🎯 +' + Math.round((KS.markK - 1) * 100) + '% sát thương', '#ff6655');
   }
@@ -2312,8 +2312,9 @@ let eSel = null, eInfoT = 0;
 const eRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
 eRing.rotation.x = -Math.PI / 2; eRing.visible = false; scene.add(eRing);
 function pickEnemy(px, py) {
+  if (S.aim && S.aim !== 'dau') return false; // đang ngắm bom: chạm vào quái là thả bom, không mở bảng
   groundAt(px, py); const gs = S.enemies.filter(e => !e.dead && e.g.visible !== false).map(e => e.g);
-  for (const h of ray.intersectObjects(gs, true)) { if (h.object.material && h.object.material.isMeshBasicMaterial && h.object.geometry === G.plane) continue; let o = h.object; while (o && !gs.includes(o)) o = o.parent; const e = o && S.enemies.find(x => x.g === o); if (e) { selEnemy(e); return true; } }
+  for (const h of ray.intersectObjects(gs, true)) { if (h.object.material && h.object.material.isMeshBasicMaterial && h.object.geometry === G.plane) continue; let o = h.object; while (o && !gs.includes(o)) o = o.parent; const e = o && S.enemies.find(x => x.g === o); if (e) { if (S.aim) { S.aimE = e; return false; } selEnemy(e); return true; } }
   return false;
 }
 function selEnemy(e) {
@@ -2639,7 +2640,7 @@ window.__td = { pickCard, PERM, ASC,  MAP, MAPK, MODE, ENTRY, BASE, PATH, SLOT, 
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()));</script>
-<div id="ePanel" style="position:fixed;left:10px;top:64px;width:240px;background:var(--panel,rgba(20,14,8,.86));color:#fff;border-radius:14px;padding:12px;display:none;z-index:6;font-size:14px">
+<div id="ePanel" style="position:fixed;left:78px;top:64px;width:240px;background:var(--panel,rgba(20,14,8,.86));color:#fff;border-radius:14px;padding:12px;display:none;z-index:6;font-size:14px">
   <button id="eClose" style="position:absolute;right:6px;top:6px;min-width:32px;min-height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer" aria-label="Đóng">×</button>
   <h3 id="eName" style="margin:0 30px 2px 0;font-size:17px"></h3><div id="eLv" style="opacity:.8;font-size:13px"></div>
   <div style="margin:8px 0 2px;height:10px;border-radius:5px;background:#3a1010;overflow:hidden"><div id="eBar" style="height:100%;width:100%;background:#66ff66"></div></div>
