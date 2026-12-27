@@ -155,10 +155,16 @@ const ENEMIES = {
   robot:  { names: ['Robot', 'Robot chiến', 'Robot khổng lồ'], hp: 220, speed: 0.6, armor: 0.5, reward: 53 }, // giáp thép, sợ điện
   chuot:  { names: ['Chuột', 'Chuột cống', 'Chuột chúa'], hp: 25, speed: 2.0, armor: 1, reward: 3 },          // ra theo đàn
   ran:    { names: ['Rắn', 'Rắn hổ mang', 'Mãng xà'], hp: 90, speed: 1.1, armor: 1, reward: 11 },              // giảm sát thương nổ
+  // 27/12: đợt 2, người dùng duyệt 4 dòng (chỉ số đề xuất, cân bằng sau khi chơi thử)
+  trom:   { names: ['Kẻ trộm', 'Đạo chích', 'Vua trộm'], hp: 60, speed: 1.6, armor: 1, reward: 6 },            // tới căn cứ trộm vàng thay vì trừ máu
+  xacuop: { names: ['Xác ướp', 'Xác ướp lớn', 'Pharaoh'], hp: 110, speed: 0.8, armor: 1, reward: 16 },          // chết lần đầu sống lại
+  thodan: { names: ['Thổ dân trống', 'Thổ dân trống lớn', 'Tù trưởng'], hp: 90, speed: 0.9, armor: 1, reward: 10 }, // quái gần đi nhanh hơn
+  bom:    { names: ['Quái bom', 'Bom lớn', 'Bom gai'], hp: 80, speed: 1.0, armor: 1, reward: 8 },               // chết nổ làm tháp gần ngừng bắn
 };
 // đặc tính quái mới (thời gian tính bằng giây, khoảng cách bằng ô)
 const SK = { healEvery: 3, healPct: 0.1, healR: 1.5, hatchN: 3, ghostCycle: 5.5, ghostHide: 1.5, rageHp: 0.5, rageMul: 2,
-  shellCycle: 7, shellT: 2, shellDmg: 0.3, jumpEvery: 3, jumpT: 0.35, robotZap: 2, swarm: 4, snakeBoom: 0.5 };
+  shellCycle: 7, shellT: 2, shellDmg: 0.3, jumpEvery: 3, jumpT: 0.35, robotZap: 2, swarm: 4, snakeBoom: 0.5,
+  steal: [30, 90, 270], reviveHp: 0.5, reviveT: 2, drumR: 1.5, drumMul: 1.3, bombR: 1.5, bombStun: 2 };
 const TOWERS = {
   cung: { icon: '🏹', names: ['Cung thủ', 'Nỏ', 'Cung lớn'], cost: 50, dmg: [13, 23, 40], rate: [1.2, 1.4, 1.6], range: [3.5, 3.9, 4.6], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x9c6b3c, pc: 0xe8d8b0 },
   phao: { icon: '💣', names: ['Pháo đại bác', 'Pháo phòng không', 'Tên lửa'], cost: 80, dmg: [24, 38, 64], rate: [0.5, 0.6, 0.7], range: [2.8, 3.2, 3.9], splash: [1.2, 1.4, 1.8], chain: [1, 1, 1], kind: 'shot', color: 0x4a5560, pc: 0x222222 },
@@ -909,6 +915,62 @@ function enemyModel(type, tier, boss) {
     eye(-0.08 * s, 0.07 * s, 0.2 * s, 0.75 * s, A.hd); eye(0.08 * s, 0.07 * s, 0.2 * s, 0.75 * s, A.hd);
     B('box', 0xe02a3a, 0.03, 0.01, 0.16, 0, -0.04, 0.32 * s, A.hd); for (const x of [-0.02, 0.02]) B('box', 0xe02a3a, 0.02, 0.01, 0.06, x, -0.04, 0.42 * s, A.hd).rotation.y = x * 20;
     if (tier === 2) for (const x of [-0.06, 0.06]) B('cone', 0xffffff, 0.03, 0.08, 0.03, x, -0.08, 0.22, A.hd).rotation.x = Math.PI;
+  } else if (type === 'trom') {
+    // Kẻ trộm: khom người, mũ trùm, bịt mắt, túi đồ sau lưng (tới căn cứ trộm vàng)
+    const cl = [0x5a5f66, 0x5a3a7a, 0x1a1a22][tier], sk = 0xf0c8a0;
+    const torso = limb(0, 0.5, 0); torso.rotation.x = 0.35;
+    B('box', cl, 0.36, 0.4, 0.26, 0, 0.18, 0, torso);
+    A.hd = limb(0, 0.52, 0.04, torso); B('sph', sk, 0.32, 0.3, 0.3, 0, 0, 0, A.hd);
+    B('cone', cl, 0.42, 0.36, 0.42, 0, 0.1, -0.03, A.hd); B('box', 0x111111, 0.33, 0.07, 0.05, 0, 0.02, 0.13, A.hd);
+    for (const x of [-0.06, 0.06]) B('sph', 0xffffff, 0.05, 0.04, 0.02, x, 0.02, 0.16, A.hd);
+    const sack = B('sph', tier === 2 ? 0xd9a441 : 0xb08a5a, 0.42, 0.44, 0.36, 0, 0.3, -0.26, torso, tier === 2 ? 0x332200 : 0);
+    B('cyl', 0x6b4423, 0.08, 0.06, 0.08, 0, 0.52, -0.26, torso);
+    A.a1 = limb(-0.22, 0.32, 0, torso); A.a2 = limb(0.22, 0.32, 0, torso);
+    for (const a of [A.a1, A.a2]) { B('box', cl, 0.09, 0.3, 0.09, 0, -0.14, 0, a); B('sph', sk, 0.08, 0.08, 0.08, 0, -0.3, 0, a); }
+    A.l1 = limb(-0.1, 0.42, 0); A.l2 = limb(0.1, 0.42, 0);
+    for (const l of [A.l1, A.l2]) { B('box', 0x2a2a30, 0.11, 0.4, 0.12, 0, -0.2, 0, l); B('box', 0x1a1a1a, 0.13, 0.07, 0.2, 0, -0.4, 0.04, l); }
+  } else if (type === 'xacuop') {
+    // Xác ướp: quấn băng vải, 1 mắt phát sáng, tay giơ ra trước (chết lần đầu sống lại); cấp 3 pharaoh khăn vàng xanh
+    const band = [0xe8dcc0, 0xd8c8a0, 0xc8b890][tier];
+    const torso = limb(0, 0.55, 0);
+    B('cyl', band, 0.4, 0.5, 0.3, 0, 0.2, 0, torso);
+    for (let k = 0; k < 4; k++) B('tor', band - 0x101010, 0.21, 0.16, 0.3, 0, 0.02 + k * 0.12, 0, torso).rotation.set(Math.PI / 2, 0, k * 0.3);
+    A.hd = limb(0, 0.62, 0, torso); B('sph', band, 0.36, 0.36, 0.34, 0, 0, 0, A.hd);
+    B('box', band - 0x181818, 0.37, 0.04, 0.34, 0, 0.06, 0, A.hd).rotation.z = 0.2;
+    B('sph', 0x1a1a1a, 0.1, 0.07, 0.04, 0.07, 0.03, 0.16, A.hd); B('sph', glow ? 0xff2a1a : 0x7bff9a, 0.05, 0.05, 0.03, 0.07, 0.03, 0.175, A.hd, glow ? 0xaa1100 : 0x22aa44);
+    if (tier === 2) { B('dish', 0xd9a441, 0.42, 0.26, 0.4, 0, 0.04, -0.01, A.hd, 0x221100); for (const x of [-0.19, 0.19]) { B('box', 0xd9a441, 0.06, 0.34, 0.16, x, -0.12, -0.04, A.hd, 0x221100); B('box', 0x2a4aaa, 0.065, 0.04, 0.17, x, -0.06, -0.04, A.hd); B('box', 0x2a4aaa, 0.065, 0.04, 0.17, x, -0.18, -0.04, A.hd); } B('cone', 0xd9a441, 0.06, 0.12, 0.06, 0, 0.2, 0.15, A.hd, 0x332200); }
+    A.a1 = limb(-0.24, 0.4, 0, torso); A.a2 = limb(0.24, 0.4, 0, torso);
+    for (const a of [A.a1, A.a2]) { const ar = B('cyl', band, 0.1, 0.42, 0.1, 0, 0, 0.2, a); ar.rotation.x = Math.PI / 2; B('box', band, 0.03, 0.03, 0.18, 0.04, -0.05, 0.42, a).rotation.y = 0.4; }
+    A.l1 = limb(-0.1, 0.55, 0); A.l2 = limb(0.1, 0.55, 0);
+    for (const l of [A.l1, A.l2]) { B('cyl', band, 0.12, 0.52, 0.12, 0, -0.26, 0, l); B('sph', band - 0x101010, 0.14, 0.07, 0.2, 0, -0.52, 0.03, l); }
+  } else if (type === 'thodan') {
+    // Thổ dân đánh trống: váy cỏ, băng lông vũ, trống trước bụng (tăng tốc quái gần); cấp 3 tù trưởng mặt nạ + vương miện lông
+    const sk = [0xc8885a, 0xa86a40, 0x8a5030][tier], fe = [0xe0442b, 0x3a8adf, 0xffcc33][tier];
+    const torso = limb(0, 0.5, 0);
+    B('sph', sk, 0.48, 0.52, 0.4, 0, 0.22, 0, torso); B('cone', 0x6a9a3a, 0.56, 0.26, 0.56, 0, 0.0, 0, torso).rotation.x = Math.PI;
+    A.hd = limb(0, 0.6, 0.02, torso); B('sph', sk, 0.38, 0.36, 0.36, 0, 0, 0, A.hd);
+    eye(-0.07, 0.03, 0.16, 0.75, A.hd); eye(0.07, 0.03, 0.16, 0.75, A.hd);
+    B('cyl', 0x8a3a1a, 0.4, 0.06, 0.4, 0, 0.1, 0, A.hd);
+    for (let k = 0; k < (tier === 2 ? 7 : 3); k++) { const a = (k - (tier === 2 ? 3 : 1)) * 0.35; const f = B('cone', fe, 0.07, 0.3 + (tier === 2 ? 0.1 : 0), 0.03, Math.sin(a) * 0.18, 0.28, -Math.cos(a) * 0.12, A.hd); f.rotation.z = -a; }
+    if (tier === 2) { B('box', 0xd9a441, 0.3, 0.2, 0.04, 0, 0, 0.18, A.hd, 0x332200); for (const x of [-0.07, 0.07]) B('sph', 0xff2a1a, 0.05, 0.05, 0.02, x, 0.02, 0.21, A.hd, 0xaa1100); }
+    A.drum = limb(0, 0.1, 0.3, torso); B('cyl', 0x9c6b3c, 0.3, 0.2, 0.3, 0, 0, 0, A.drum); B('cyl', 0xf3e3c0, 0.27, 0.02, 0.27, 0, 0.11, 0, A.drum);
+    A.a1 = limb(-0.24, 0.3, 0.04, torso); A.a2 = limb(0.24, 0.3, 0.04, torso);
+    for (const a of [A.a1, A.a2]) { B('cyl', sk, 0.09, 0.3, 0.09, 0, -0.08, 0.12, a).rotation.x = 1.0; B('cyl', 0x6b4423, 0.025, 0.24, 0.025, 0, -0.08, 0.32, a).rotation.x = 1.4; }
+    A.l1 = limb(-0.1, 0.32, 0); A.l2 = limb(0.1, 0.32, 0);
+    for (const l of [A.l1, A.l2]) { B('cyl', sk, 0.11, 0.3, 0.11, 0, -0.15, 0, l); B('sph', sk - 0x101010, 0.13, 0.06, 0.18, 0, -0.31, 0.03, l); }
+  } else if (type === 'bom') {
+    // Quái bom: quả bom đen có ngòi cháy, chân ngắn (chết nổ làm tháp gần ngừng bắn); cấp 3 bom đỏ có gai
+    const col = [0x2a2a30, 0x3a3f48, 0xa02a1a][tier], s = [1, 1.12, 1.25][tier];
+    A.squash = limb(0, 0, 0);
+    B('sph', col, 0.7 * s, 0.68 * s, 0.7 * s, 0, 0.42 * s, 0, A.squash);
+    B('sph', 0xffffff, 0.12, 0.08, 0.06, -0.16 * s, 0.62 * s, 0.24 * s, A.squash);
+    eye(-0.1, 0.48 * s, 0.3 * s, 0.9, A.squash); eye(0.1, 0.48 * s, 0.3 * s, 0.9, A.squash);
+    B('box', 0x111111, 0.16, 0.03, 0.02, 0, 0.32 * s, 0.33 * s, A.squash);
+    B('cyl', 0x6a6a6a, 0.18, 0.1, 0.18, 0, 0.8 * s, 0, A.squash); const fu = B('cyl', 0xc8a060, 0.03, 0.24, 0.03, 0.04, 0.95 * s, 0, A.squash); fu.rotation.z = -0.3;
+    A.spark = B('sph', 0xffd04a, 0.1, 0.1, 0.1, 0.08, 1.08 * s, 0, A.squash, 0xff8800);
+    if (tier >= 1) B('tor', 0x8a9098, 0.72 * s, 0.72 * s, 0.6, 0, 0.42 * s, 0, A.squash).rotation.x = Math.PI / 2;
+    if (tier === 2) { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; B('cone', 0xe0e0e0, 0.08, 0.16, 0.08, Math.sin(a) * 0.36 * s, 0.45 * s, Math.cos(a) * 0.36 * s, A.squash).rotation.set(Math.cos(a) * 1.57, 0, -Math.sin(a) * 1.57); } }
+    for (const x of [-0.14, 0.14]) B('sph', 0x1a1a1a, 0.16, 0.08, 0.22, x, 0.05, 0.08, A.squash);
   } else {
     const col = [0xffa94d, 0x3f8fe0, 0xc23b32][tier], belly = [0xffe0b0, 0xc8e0a0, 0xd8b0a0][tier], s = [0.85, 1, 1.15][tier];
     const torso = limb(0, 0.68, 0); torso.rotation.x = tier === 2 ? -0.4 : -0.1;
@@ -947,6 +1009,7 @@ function animEnemy(e, t, dt) {
   if (A.top) { A.top.rotation.z = s * 0.08; A.top.scale.y = 1 + c * 0.05; }
   if (A.roll) A.roll.rotation.x += dt * 4 * sp;
   if (A.tail) A.tail.rotation.y = s * 0.35;
+  if (A.spark) A.spark.scale.setScalar(0.8 + Math.abs(Math.sin(t * 17 + e.ph)) * 0.5);
   if (A.fly) { A.fly.userData.y0 ??= A.fly.position.y; A.fly.position.y = A.fly.userData.y0 + Math.sin(t * 3 + e.ph) * 0.08; }
   if (A.w1) { A.w1.rotation.z = s * 0.7; A.w2.rotation.z = -s * 0.7; }
   if (A.seg) A.seg.forEach((g2, k) => { g2.position.x = Math.sin(t * 6 * sp + e.ph - k * 0.9) * 0.12; });
@@ -1539,7 +1602,7 @@ function shake(a, t = 0.25) { if (!shakeOn) return; shakeA = Math.max(shakeA, a)
 const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false });
 function blob(parent, s, y = 0.02) { const m = new THREE.Mesh(G.plane, shMat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.scale.setScalar(s); parent.add(m); return m; }
-const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, nhen: 0x5a4a7a, slime: 0x6fd6ff, bo: 0x2f7a4a, xuong: 0xf2ead2, doi: 0x6a4a8a, phap: 0x7a3fd0, trung: 0xf0e6c8, ma: 0xeef6ff, heo: 0xa8754e, rua: 0x4f9a4a, ech: 0x6fd04a, robot: 0xb0bac4, chuot: 0xa0a0a8, ran: 0x6abf4a };
+const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, nhen: 0x5a4a7a, slime: 0x6fd6ff, bo: 0x2f7a4a, xuong: 0xf2ead2, doi: 0x6a4a8a, phap: 0x7a3fd0, trung: 0xf0e6c8, ma: 0xeef6ff, heo: 0xa8754e, rua: 0x4f9a4a, ech: 0x6fd04a, robot: 0xb0bac4, chuot: 0xa0a0a8, ran: 0x6abf4a, trom: 0x5a5f66, xacuop: 0xe8dcc0, thodan: 0xc8885a, bom: 0x2a2a30 };
 
 // ================= LOGIC GAME =================
 function newGame() {
@@ -1640,9 +1703,11 @@ function hurt(e, dmg, src) {
   if (e.type === 'rua' && e.shell) k *= SK.shellDmg;
   if (e.type === 'ran' && src === 'no') k *= SK.snakeBoom;
   e.hp -= dmg * k; e.hitT = 0.15;
+  if (e.hp <= 0 && e.type === 'xacuop' && !e.revived) { e.revived = true; e.hp = e.maxHp * SK.reviveHp; e.down = SK.reviveT; e.hide = true; e.A.body.rotation.x = -1.4; burst(e.x, 0.4, e.z, 0xe8dcc0, 8, 2, 0.5, 0.08); return; }
   if (e.hp <= 0) {
     e.dead = true; S.money += e.reward; e.A.hb.visible = false; e.A.body.visible = true;
     if (e.type === 'trung') hatch(e);
+    if (e.type === 'bom') bombStun(e);
     const g = e.g, y0 = 0.5 * e.size + 0.2;
     burst(e.x, y0, e.z, DEATH[e.type], e.boss ? 30 : 10, e.boss ? 4 : 2.5, 0.6, 0.1 * e.size + 0.05);
     floatText(e.x, 1.3 * e.size + 0.5, e.z, '+' + e.reward);
@@ -1663,8 +1728,20 @@ function hatch(e) {
   burst(e.x, 0.4, e.z, 0xf0e6c8, 12, 2.5, 0.5, 0.08);
 }
 // đặc tính chạy mỗi khung hình, trả về hệ số tốc độ
+function drumMul(e) {
+  if (S._drumT !== S.time) { S._drumT = S.time; S._drums = S.enemies.filter(o => !o.dead && o.type === 'thodan' && !o.hide); }
+  for (const d of S._drums) if ((d.x - e.x) ** 2 + (d.z - e.z) ** 2 <= SK.drumR ** 2) return SK.drumMul;
+  return 1;
+}
+// quái bom nổ: tháp gần ngừng bắn (không phá tháp)
+function bombStun(e) {
+  boom(e.x, e.z, SK.bombR * 0.8, 0xffaa33); wave(e.x, e.z, SK.bombR, 0xffee88); shake(0.08, 0.15);
+  for (const t of S.towers) if ((t.x - e.x) ** 2 + (t.z - e.z) ** 2 <= SK.bombR ** 2) { t.stun = SK.bombStun; floatText(t.x, 1.6, t.z, 'Choáng!', '#ffee88'); }
+}
 function skillTick(e, dt) {
   const T = e.type;
+  if (T === 'xacuop' && e.down > 0) { e.down -= dt; if (e.down <= 0) { e.hide = false; e.A.body.rotation.x = 0; floatText(e.x, 1.4, e.z, 'Sống lại!', '#7bff9a'); } return 0; }
+  if (T === 'thodan' && Math.random() < dt * 0.8) wave(e.x, e.z, SK.drumR, 0xffa94d);
   if (T === 'phap') { e.hT = (e.hT ?? SK.healEvery) - dt; if (e.hT <= 0) { e.hT = SK.healEvery; let n = 0;
     for (const o of S.enemies) if (!o.dead && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 <= SK.healR ** 2 && o.hp < o.maxHp) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * SK.healPct); n++; }
     if (n) { wave(e.x, e.z, SK.healR, 0x66ff88); burst(e.x, 1, e.z, 0x7bff9a, 6, 1.5, 0.5, 0.06, 0, 0x22aa44); } } }
@@ -1702,7 +1779,7 @@ function update(dt) {
   // quái di chuyển
   for (const e of S.enemies) {
     if (e.dead) continue;
-    let step = e.speed * dt * skillTick(e, dt) * statusTick(e, dt) * terSpd(e); if (e.dead) continue;
+    let step = e.speed * dt * skillTick(e, dt) * statusTick(e, dt) * drumMul(e) * terSpd(e); if (e.dead) continue;
     if (e.type === 'doi') {
       const dx = BASEPOS.x - e.x, dz = BASEPOS.z - e.z, d = Math.hypot(dx, dz);
       if (d > 1e-4) e.g.rotation.y = Math.atan2(dx, dz);
@@ -1719,6 +1796,7 @@ function update(dt) {
         e.tc = nextCell(e.cur); if (e.tc === e.cur) break;
       }
     }
+    if (e.reached && e.type === 'trom') { const v = Math.min(S.money, SK.steal[e.tier] || SK.steal[0]); S.money -= v; scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xffcc33, 14, 3, 0.6, 0.1, 9, 0x664400); floatText(e.x, 2, e.z, '-' + v + ' vàng', '#ffcc33'); continue; }
     if (e.reached) { S.hp -= e.dmg; scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xff4433, 14, 3); wave(e.x, e.z, 1.5, 0xff4433); shake(0.25); baseHitT = 0.3; floatText(e.x, 2, e.z, '-' + e.dmg, '#ff6655'); if (S.hp <= 0) { S.hp = 0; gameOver(); } continue; }
     e.g.position.set(e.x, 0, e.z);
   }
@@ -1727,6 +1805,7 @@ function update(dt) {
   for (const t of S.towers) {
     const T = TOWERS[t.type], lv = t.lv;
     t.cd -= dt;
+    if (t.stun > 0) { t.stun -= dt; if (Math.random() < dt * 6) burst(t.x, 1, t.z, 0xffee88, 1, 1, 0.3, 0.05, 0, 0x886600); continue; }
     if (NEWTW.includes(t.type)) { newTower(t, dt); continue; }
     if (t.type === 'den') continue;
     if (t.type === 'xe') { if (!t.carOut && t.cd <= 0) { const tg = targetFor(t.x, t.z, rng(t)); if (tg) launchCar(t, tg); } continue; }
