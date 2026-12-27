@@ -1839,7 +1839,7 @@ function permPanel() {
 
 // ================= LOGIC GAME =================
 function newGame() {
-  if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) scene.remove(t.g); }
+  if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) { scene.remove(t.g); if (t.arw) scene.remove(t.arw); } }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0,
     zones: [], clouds: [], gems: {}, cards: [], offer: null, wallT: new Array(N).fill(0), rallyT: 0 };
@@ -1871,13 +1871,21 @@ function buildTowerMesh(t) {
   if (t.A.car) t.A.car.visible = !t.carOut;
   powDeco(t);
 }
+// mũi tên báo đủ vàng nâng cấp: luôn quay mặt về camera, dùng chung hình khối nên nhẹ
+const ARW_M = new THREE.MeshBasicMaterial({ color: 0x3fe05a }), ARW_E = new THREE.MeshBasicMaterial({ color: 0x14501e });
+function upArrow() {
+  const g = new THREE.Group(), add = (geo, m, sx, sy, sz, y, z = 0) => { const o = new THREE.Mesh(G[geo], m); o.scale.set(sx, sy, sz); o.position.set(0, y, z); g.add(o); return o; };
+  add('cone', ARW_E, 0.36, 0.26, 0.08, 0.2, -0.04); add('box', ARW_E, 0.17, 0.27, 0.06, -0.02, -0.04);
+  add('cone', ARW_M, 0.3, 0.2, 0.1, 0.2); add('box', ARW_M, 0.12, 0.22, 0.08, -0.02);
+  g.scale.setScalar(1.7); return g;
+}
 const upPrice = t => { if (t.type === 'den') return 0; const c = TOWERS[t.type].cost * (1 - (CARD.disc || 0)); if (t.lv < 2) return Math.round(c * CFG.upCost[t.lv]); if (t.br < 0) return Math.round(c * PW.asc); return (t.star || 0) < PW.starMax ? Math.round(c * ((t.star || 0) + 1)) : 0; };
 function upgrade(t, br) {
   const p = upPrice(t); if (!p || S.money < p) return; S.money -= p; t.spent += p; let txt;
   if (t.lv < 2) { t.lv++; txt = 'Cấp ' + (t.lv + 1); } else if (t.br < 0) { t.br = br ?? (t.i % 2); t.skCd = PW.skFirst; txt = 'Cấp 4: ' + ASC[t.type][t.br][0]; } else { t.star = (t.star || 0) + 1; txt = '★'.repeat(t.star); }
   buildTowerMesh(t); burst(t.x, 1, t.z, 0xffcc33, 16, 3, 0.7, 0.1, 9, 0x664400); wave(t.x, t.z, 1.2, 0xffcc33); floatText(t.x, 2, t.z, txt, '#ffe08a'); ui(); select(t);
 }
-function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; relight(); ui(); }
+function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); if (t.arw) scene.remove(t.arw); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; relight(); ui(); }
 // bản đồ đêm: tháp nằm trong vùng soi của tháp đèn thì bắn đủ tầm
 function relight() { calcReso(); const R = TOWERS.den.range[0] + 0.01; for (const t of S.towers) t.lit = S.towers.some(o => o.type === 'den' && Math.hypot(o.x - t.x, o.z - t.z) <= R); }
 const rng = t => (TOWERS[t.type].range[t.lv] + rngAdd(t)) * rngMul(t) * (DARK && !t.lit ? NIGHT : 1) * (SAND[t.i] ? TER.sandRange : 1);
@@ -2426,6 +2434,9 @@ function loop(now) {
     if (A.flag) A.flag.rotation.y = Math.sin(t * 3 + tw.i) * 0.3 + Math.sin(t * 7.3 + tw.i) * 0.08;
     if (A.orb && Math.random() < dt * 3) burst(tw.x, 0.62 + (pedH(tw.type, tw.lv) + A.zapY) * TS, tw.z, 0xbff6ff, 1, 1, 0.2, 0.05, 0, 0x55ccee);
     if (!A.spin && !A.recoil && !A.arm && !A.car && !A.orb) A.head.position.y = pedH(tw.type, tw.lv) + Math.sin(t * 2 + tw.i) * 0.02;
+    { const p = upPrice(tw), ok = p > 0 && S.money >= p && !S.over;
+      if (ok && !tw.arw) { tw.arw = upArrow(); scene.add(tw.arw); }
+      if (tw.arw) { tw.arw.visible = ok; if (ok) { tw.arw.position.set(tw.x, 0.62 + (pedH(tw.type, tw.lv) + 1.1) * TS + Math.abs(Math.sin(t * 4 + tw.i)) * 0.12, tw.z); tw.arw.quaternion.copy(camera.quaternion); } } }
     if (A.car && A.car.visible) A.car.position.y = A.car.userData.y0 + Math.abs(Math.sin(t * 3 + tw.i)) * 0.02;
   }
   for (const f of fx) { f.t += dt; f.upd(Math.min(1, f.t / f.life), dt); if (f.t >= f.life) { if (f.fin) f.fin(); if (f.m) { scene.remove(f.m); if (!f.keep && f.m.geometry) f.m.geometry.dispose(); } f.done = true; } }
