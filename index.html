@@ -1873,9 +1873,10 @@ function buildTowerMesh(t) {
   powDeco(t);
 }
 // mũi tên báo đủ vàng nâng cấp: luôn quay mặt về camera, dùng chung hình khối nên nhẹ
-const ARW_M = new THREE.MeshBasicMaterial({ color: 0x3fe05a }), ARW_E = new THREE.MeshBasicMaterial({ color: 0x14501e });
+// vẽ sau cùng và đè lên trên để quả cầu của Cột điện không che mất mũi tên
+const ARW_M = new THREE.MeshBasicMaterial({ color: 0x3fe05a, transparent: true, depthTest: false, depthWrite: false }), ARW_E = new THREE.MeshBasicMaterial({ color: 0x14501e, transparent: true, depthTest: false, depthWrite: false });
 function upArrow() {
-  const g = new THREE.Group(), add = (geo, m, sx, sy, sz, y, z = 0) => { const o = new THREE.Mesh(G[geo], m); o.scale.set(sx, sy, sz); o.position.set(0, y, z); g.add(o); return o; };
+  const g = new THREE.Group(), add = (geo, m, sx, sy, sz, y, z = 0) => { const o = new THREE.Mesh(G[geo], m); o.scale.set(sx, sy, sz); o.position.set(0, y, z); o.renderOrder = m === ARW_M ? 11 : 10; g.add(o); return o; };
   add('cone', ARW_E, 0.36, 0.26, 0.08, 0.2, -0.04); add('box', ARW_E, 0.17, 0.27, 0.06, -0.02, -0.04);
   add('cone', ARW_M, 0.3, 0.2, 0.1, 0.2); add('box', ARW_M, 0.12, 0.22, 0.08, -0.02);
   g.scale.setScalar(1.7); return g;
