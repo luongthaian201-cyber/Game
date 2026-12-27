@@ -6,3 +6,15 @@ Game thủ thành 3D chạy trên trình duyệt (máy tính và điện thoại
 - iPhone: mở link bằng Safari › Chia sẻ › Thêm vào MH chính. Sau lần mở đầu, chơi được khi không có mạng.
 
 Thư viện 3D: Three.js 0.170.0 (giấy phép MIT), nhúng sẵn trong `index.html`.
+
+## Bản cài cho Windows
+
+Mã nằm trong `may-tinh/`: vỏ Electron mở chính file `index.html` ở thư mục gốc. Cần Node.js, `makensis` (NSIS 3), rồi chạy:
+
+```
+cd may-tinh
+npm install
+npm run build
+```
+
+File cài ra ở `may-tinh/dist/`. Sửa game xong thì tăng `version` trong `may-tinh/package.json` và đóng gói lại.
