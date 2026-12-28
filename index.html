@@ -2488,8 +2488,10 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(renderer.d
 
 // ================= VÒNG LẶP =================
 let last = performance.now();
-function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+let rafAt = performance.now();
+function loop(now, bg) {
+  if (bg !== true) rafAt = performance.now();
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   if (!S.paused && !S.over && !S.offer) for (let k = 0; k < S.speed; k++) update(dt);
   const t = now / 1000;
   for (const e of S.enemies) animEnemy(e, t, dt);
@@ -2540,9 +2542,17 @@ function loop(now) {
   syncGates(); placeCam();
   if (shakeT > 0) { shakeT -= dt; camera.position.x += rnd(-1, 1) * shakeA; camera.position.z += rnd(-1, 1) * shakeA; } else shakeA = 0;
   ui(); enemyInfoTick(t);
+  if (bg === true) return; // đang chạy ẩn: chỉ tính, không vẽ, cho nhẹ máy
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
+// chạy ẩn: khi cửa sổ bị che hoặc thu nhỏ, trình duyệt ngừng gọi loop; đồng hồ trong worker không bị ngừng nên dùng nó để game chạy tiếp
+function bgTick() {
+  const now = performance.now(); if (now - rafAt < 300) return;
+  if (now - last > 1000) last = now - 1000; // máy vừa ngủ dậy thì không chạy bù cả quãng ngủ
+  while (now - last > 5) loop(Math.min(last + 50, now), true);
+}
+try { new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' }))).onmessage = () => { if (window.__td) bgTick(); }; } catch (e) { }
 
 // ================= LƯU TIẾN TRÌNH (trên máy, localStorage) =================
 // mỗi bản đồ + chế độ lưu riêng; bản đồ gốc chế độ thường giữ khóa cũ để không mất tiến trình đang chơi
