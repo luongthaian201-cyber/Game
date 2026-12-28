@@ -221,6 +221,7 @@ const TT = {
   zapStun: [0.2, 0.3, 0.4],         // Cột điện: tê liệt quái bị giật
   crowdR: 1, crowd: 0.25, crowdMax: 1, // Lửa: mỗi quái đứng gần (1 ô) làm cháy mạnh thêm 25%, tối đa gấp đôi
   poisonPct: [0.005, 0.0075, 0.01], poisonMax: 5, poisonT: 4, poisonBoss: 0.25, blastR: 1, blastPct: 0.1, // Độc: % máu tối đa mỗi giây mỗi tầng, tối đa 5 tầng; chết nổ 10% máu ra 1 ô
+  snipePct: [0.08, 0.1, 0.12], snipeBoss: 0.25, // Bắn tỉa: mỗi phát lấy % máu tối đa của quái, ít nhất bằng sát thương gốc; boss chỉ tính 1/4
   farMul: 0.1,                      // Bắn tỉa: +10% sát thương mỗi ô khoảng cách; ưu tiên quái ít % máu nhất
   knock: [0.4, 0.5, 0.6], knockBoss: 0.3, // Máy bắn đá: đẩy lùi quái trong vùng rơi (kể cả tàng hình)
 };
@@ -234,7 +235,7 @@ const TDESC = () => ({
   xe: 'Truy đuổi: xe chạy khắp bản đồ, lao vào quái gần căn cứ nhất.',
   bang: 'Làm chậm cả vùng: mỗi nhịp phủ băng mọi quái trong tầm.',
   lua: `Cháy theo đám đông: mỗi quái đứng gần làm cháy mạnh thêm ${TT.crowd * 100}% (tối đa x${1 + TT.crowdMax}); quái đang cháy hồi máu giảm ${Math.round(SK.antiHeal * 100)}%.`,
-  tia: `Bắn xa mạnh hơn: +${TT.farMul * 100}% sát thương mỗi ô; ưu tiên quái gần chết.`,
+  tia: `Mỗi phát gây ${TT.snipePct.map(v => v * 100).join('/')}% máu tối đa của quái (boss 1/4), ít nhất bằng sát thương gốc. Bắn xa mạnh hơn: +${TT.farMul * 100}% sát thương mỗi ô; ưu tiên quái gần chết.`,
   trong: 'Tăng sát thương mọi tháp trên toàn bản đồ. Mỗi lúc chỉ có 1 Trống trận.',
   doc: `Độc theo % máu: mỗi lần trúng +1 tầng (tối đa ${TT.poisonMax}), mỗi tầng mất ${TT.poisonPct.map(v => v * 100).join('/')}% máu tối đa mỗi giây; quái chết khi đang trúng độc nổ ${TT.blastPct * 100}% máu ra ${TT.blastR} ô.`,
   mayda: `Đá rơi đẩy lùi quái trong vùng ${TT.knock.join('/')} ô (kể cả quái tàng hình); không bắn quá gần.`,
@@ -2399,6 +2400,7 @@ function newTower(t, dt) {
   } else if (t.type === 'tia') {
     const h = 0.62 + (pedH(t.type, lv) + 0.3) * TS;
     if (t.br === 0 && Math.random() < 0.25) { D *= 3; floatText(tg.x, 1.4 * tg.size + 0.5, tg.z, 'Chí mạng!', '#ff6655'); }
+    D = Math.max(D, tg.maxHp * TT.snipePct[lv] * (tg.boss ? TT.snipeBoss : 1) * (t.buff || 1) * powMul(t));
     D *= 1 + TT.farMul * Math.hypot(tg.x - t.x, tg.z - t.z);
     hurt(tg, D, 'tia');
     if (t.br === 1) { const ux = Math.sin(t.aim), uz = Math.cos(t.aim); for (const e of S.enemies) { if (e === tg || e.dead || e.hide) continue; const px = e.x - t.x, pz = e.z - t.z, along = px * ux + pz * uz; if (along > 0 && along <= R && Math.abs(px * uz - pz * ux) < 0.35) hurt(e, D, 'tia'); } }
