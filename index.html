@@ -324,7 +324,7 @@ renderer.setPixelRatio(prFor(quality));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // bóng viền gọn, sắc
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa8dcf0);
+scene.background = new THREE.Color(0x9ed6f4); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.12;
 scene.fog = new THREE.Fog(0xa8dcf0, 40, 85);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 const CAMDIR = new THREE.Vector3(0, 1, 0.72).normalize(), DIR_TILT = CAMDIR.clone(), DIR_TOP = new THREE.Vector3(0, 1, 0.03).normalize();
@@ -358,8 +358,8 @@ function placeCam() {
   camera.position.set(cam.tx + CAMDIR.x * cam.dist, CAMDIR.y * cam.dist, cam.tz + CAMDIR.z * cam.dist);
   camera.lookAt(cam.tx, 0, cam.tz);
 }
-const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x4f7a2a, 1.25); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0d0, 1.7); sun.position.set(-10, 22, 9); scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xdcefff, 0x6f8f3a, 1.35); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d4, 2.4); sun.position.set(-10, 22, 9); scene.add(sun);
 sun.castShadow = true; { const m = shadowFor(quality); sun.shadow.mapSize.set(m, m); } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -COLS / 2 - 4, right: COLS / 2 + 4, top: ROWS / 2 + 4, bottom: -ROWS / 2 - 4, near: 1, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
 // bản đồ đêm: trời tối xanh, ánh trăng
@@ -381,29 +381,32 @@ function roundBox(r) {
 const G = { box: SM ? roundBox(0.16) : new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, SM ? 32 : 24), cone: new THREE.ConeGeometry(0.5, 1, SM ? 28 : 20), sph: new THREE.SphereGeometry(0.5, SM ? 32 : 24, SM ? 20 : 16), ico: new THREE.IcosahedronGeometry(0.5, SM ? 1 : 0), tor: new THREE.TorusGeometry(0.5, 0.07, SM ? 12 : 8, SM ? 40 : 32), plane: new THREE.PlaneGeometry(1, 1), cylT: new THREE.CylinderGeometry(0.36, 0.5, 1, SM ? 32 : 24), cyl8: new THREE.CylinderGeometry(0.5, 0.5, 1, SM ? 16 : 8), torW: new THREE.TorusGeometry(0.5, 0.13, 10, 32), dish: new THREE.SphereGeometry(0.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), arc: new THREE.TorusGeometry(0.5, 0.035, 8, 32, Math.PI) };
 const MC = {};
 const TOON = (() => { const d = new Uint8Array([125, 180, 225, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-const M = (c, e = 0) => MC[c + '_' + e] || (MC[c + '_' + e] = new THREE.MeshToonMaterial({ color: c, emissive: e, gradientMap: TOON }));
+// kiểu hoạt hình sáng: tô bóng mềm, có ánh bóng nhẹ (Nét Cao/Tối đa); Nét Thấp dùng tô bóng mềm không ánh bóng cho nhẹ máy
+const SOFT = quality !== 'thap', isStd = m => m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial;
+const mkMat = o => SOFT ? new THREE.MeshPhongMaterial({ ...o, specular: 0x2a2a2a, shininess: 22 }) : new THREE.MeshLambertMaterial(o);
+const M = (c, e = 0) => MC[c + '_' + e] || (MC[c + '_' + e] = mkMat({ color: c, emissive: e }));
 // viền nét đen kiểu hoạt hình + đổ bóng
-const LINE = new THREE.MeshBasicMaterial({ color: 0x1e140c, side: THREE.BackSide });
+const LINE = new THREE.MeshBasicMaterial({ color: 0x3a2616, side: THREE.BackSide });
 function ink(root, k = 1.06, shadow = true) {
   const list = []; root.traverse(o => { if (o.isMesh && o.material !== LINE && !o.material.transparent && !o.userData.merged) list.push(o); });
   for (const o of list) {
     if (shadow) o.castShadow = true;
     const sz = Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z));
     if (sz < 0.03) continue;
-    const l = new THREE.Mesh(o.geometry, LINE); const f = 1 + (k - 1) * Math.min(1, 0.35 / sz) * 1.6;
-    l.scale.setScalar(Math.max(1.02, Math.min(f, 1.18))); o.add(l);
+    const l = new THREE.Mesh(o.geometry, LINE); const f = 1 + (k - 1) * Math.min(1, 0.35 / sz) * 1.0;
+    l.scale.setScalar(Math.max(1.015, Math.min(f, 1.1))); o.add(l);
   }
   return root;
 }
 // TỐI ƯU: gộp các khối tĩnh cùng nhóm thành 1 lưới (màu theo đỉnh) + 1 lưới viền, giảm số lần vẽ ~10 lần.
 // Khối có hoạt ảnh (nằm trong A), phát sáng, trong suốt hoặc có con thì giữ nguyên.
-const VMAT = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: TOON });
+const VMAT = mkMat({ color: 0xffffff, vertexColors: true });
 function inkMerge(root, A, k = 1.06) {
   const dyn = new Set(); for (const v of Object.values(A || {})) { if (v && v.isObject3D) dyn.add(v); else if (Array.isArray(v)) for (const x of v) if (x && x.isObject3D) dyn.add(x); }
   const conts = []; root.traverse(o => { if (!o.isMesh) conts.push(o); });
   const hm = new THREE.Matrix4(), hs = new THREE.Vector3(), col = new THREE.Color();
   for (const C of conts) {
-    const ok = C.children.filter(o => o.isMesh && !dyn.has(o) && !o.children.length && o.material !== LINE && o.material.isMeshToonMaterial && !o.material.transparent && o.material.emissive.getHex() === 0 && o.visible);
+    const ok = C.children.filter(o => o.isMesh && !dyn.has(o) && !o.children.length && o.material !== LINE && isStd(o.material) && !o.material.map && !o.material.transparent && o.material.emissive.getHex() === 0 && o.visible);
     if (ok.length < 2) continue;
     // gộp bằng mảng số cố định (không nhân bản hình, không push) để đỡ tốn bộ nhớ trên điện thoại
     const szOf = o => Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z)), cnt = o => o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
@@ -413,7 +416,7 @@ function inkMerge(root, A, k = 1.06) {
     for (const o of ok) {
       o.updateMatrix(); nm.getNormalMatrix(o.matrix); col.copy(o.material.color);
       const ge = o.geometry, ix = ge.index, pa = ge.attributes.position, na = ge.attributes.normal, c = cnt(o), sz = szOf(o);
-      if (sz >= 0.03) { const f = Math.max(1.02, Math.min(1 + (k - 1) * Math.min(1, 0.35 / sz) * 1.6, 1.18)); hm.compose(o.position, o.quaternion, hs.copy(o.scale).multiplyScalar(f)); }
+      if (sz >= 0.03) { const f = Math.max(1.015, Math.min(1 + (k - 1) * Math.min(1, 0.35 / sz) * 1.0, 1.1)); hm.compose(o.position, o.quaternion, hs.copy(o.scale).multiplyScalar(f)); }
       for (let q = 0; q < c; q++) {
         const j = ix ? ix.getX(q) : q, b3 = pv * 3;
         tv.fromBufferAttribute(pa, j).applyMatrix4(o.matrix); P[b3] = tv.x; P[b3 + 1] = tv.y; P[b3 + 2] = tv.z;
@@ -645,7 +648,7 @@ if (BASEPOS.ox || BASEPOS.oz) {
   inkMerge(k0, null, 1.03);
 }
 // gộp các khối cảnh tĩnh đặt thẳng vào scene (đồi, viền đá...) thành 1 lưới, không thêm viền
-{ const deco = new THREE.Group(), mv = scene.children.filter(o => o.isMesh && o.material.isMeshToonMaterial && o.material.emissive.getHex() === 0 && !o.material.transparent && !o.isInstancedMesh && !o.children.length);
+{ const deco = new THREE.Group(), mv = scene.children.filter(o => o.isMesh && isStd(o.material) && !o.material.map && o.material.emissive.getHex() === 0 && !o.material.transparent && !o.isInstancedMesh && !o.children.length);
   for (const o of mv) { scene.remove(o); deco.add(o); } scene.add(deco); inkMerge(deco, null, 1.0); deco.traverse(o => { if (o.userData.merged && o.material === LINE) o.visible = false; }); }
 for (const [x, z, r] of [[COLS / 2 + 4, -4, 0.3], [COLS / 2 + 5.5, -2, -0.4], [COLS / 2 + 4.2, 4, 2.6], [COLS / 2 + 6.2, 2.2, 3.4], [COLS / 2 + 7.5, -0.3, 1.6], [-COLS / 2 - 5, 5, 0.8], [-COLS / 2 - 5.5, -5, 2.2]].filter(([x, z]) => !GATES.some(g => { const t = Math.max(0, Math.min(10, (x - g.x) * g.ox + (z - g.z) * g.oz)); return Math.hypot(x - g.x - g.ox * t, z - g.z - g.oz * t) < 2.5; }))) hut(x, z, r);  // bỏ nhà chắn lối các cổng
 for (let k = 0; k < 12; k++) part('box', 0x8b5a2b, 0.06, 0.32, 0.06, COLS / 2 + 3 + k * 0.4, 0.16, 5.5, scene);
