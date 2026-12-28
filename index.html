@@ -39,7 +39,7 @@ button:disabled{opacity:.45;cursor:default}
 #skb .kp{background:var(--panel);border-radius:10px;padding:4px 8px;font-size:12px;font-weight:600;text-align:center}
 #skb button{position:relative;width:58px;height:52px;font-size:24px;padding:0;background:var(--panel)}
 #skb button b{position:absolute;right:3px;bottom:1px;font-size:12px}
-#skb button.on{outline:3px solid #ffd34d}#skb button:disabled{opacity:.4}
+#skb button.on{outline:3px solid #ffd34d}#skb .au{width:58px;height:auto;min-height:34px;font-size:11px;font-weight:700;line-height:1.15}#skb .au.on{background:#2f6b3a;outline:0}#skb button.act{background:#7a5a12}#skb button:disabled{opacity:.4}
 @media (max-height:500px){#skb{top:46px;gap:4px}#skb button{width:46px;height:40px;font-size:19px}}
 #panel{position:fixed;right:10px;top:64px;width:230px;background:var(--panel);border-radius:14px;padding:12px;display:none}
 #panel h3{margin:0 0 4px;font-size:17px}
@@ -1628,7 +1628,8 @@ const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, 
 // asc: giá cấp 4 = hệ số x giá gốc; ascDmg: sát thương cấp 4 so với cấp 3; sao thứ n giá n x giá gốc, +starDmg mỗi sao
 // sk: kỹ năng kéo dài skT giây, hồi skCd giây, tự dùng; vet: [số mạng, cộng sát thương, tên bậc, màu]
 // kỹ năng tích lũy: giết đủ KS.need quái được 1 thẻ kỹ năng ngẫu nhiên, thẻ cộng dồn tối đa KS.max mỗi loại
-const KS = { need: 40, max: 9, bomR: 1.5, bomX: 15, freezeT: 4, markT: 15, markK: 1.5 };
+// tăng tốc đánh: giết đủ haNeed quái được 1 lần, mọi tháp hồi chiêu nhanh gấp haK trong haT giây
+const KS = { haNeed: 50, haT: 10, haK: 2, need: 40, max: 9, bomR: 1.5, bomX: 15, freezeT: 4, markT: 15, markK: 1.5 };
 const SKL = { bom: ['💣', 'Thả bom', 'Chạm vào bản đồ để thả bom'], bang: ['❄️', 'Đóng băng cả bản đồ'], dau: ['🎯', 'Đánh dấu quái', 'Chạm vào quái để đánh dấu'] };
 const PW = { asc: 4, ascDmg: 1.6, starDmg: 0.1, starMax: 5, skT: 5, skCd: 60, skFirst: 4,
   vet: [[50, 0.05, 'Đồng', '#e0a060'], [200, 0.10, 'Bạc', '#dfe6ee'], [500, 0.15, 'Vàng', '#ffd34d']],
@@ -1707,9 +1708,16 @@ function gemHit(e, by) {
 // tháp hạ quái: tích mạng (cựu binh), có thể rơi ngọc
 function skUi() {
   const b = $('skb'); if (!b || !S) return;
-  b.innerHTML = `<div class="kp">💀 ${S.kp}/${KS.need}</div>` + Object.entries(SKL).map(([k, v]) => `<button data-s="${k}" title="${v[1]}" class="${S.aim === k ? 'on' : ''}" ${S.sk[k] ? '' : 'disabled'}>${v[0]}<b>${S.sk[k]}</b></button>`).join('');
+  b.innerHTML = `<div class="kp">💀 ${S.kp}/${KS.need}</div>` + Object.entries(SKL).map(([k, v]) => `<button data-s="${k}" title="${v[1]}" class="${S.aim === k ? 'on' : ''}" ${S.sk[k] ? '' : 'disabled'}>${v[0]}<b>${S.sk[k]}</b></button>`).join('')
+    + `<div class="kp">⚡ ${S.ha}/${KS.haNeed}</div><button data-s="toc" title="Tăng tốc đánh: mọi tháp bắn nhanh x${KS.haK} trong ${KS.haT} giây" class="${S.haT > 0 ? 'act' : ''}" ${S.hs ? '' : 'disabled'}>⏩<b>${S.haT > 0 ? Math.ceil(S.haT) + 's' : S.hs}</b></button>`
+    + `<button class="au${AUTOSK ? ' on' : ''}" data-a="1" title="Có kỹ năng là tự dùng">Tự dùng<br>${AUTOSK ? 'Bật' : 'Tắt'}</button>`;
 }
+let AUTOSK = false; try { AUTOSK = localStorage.getItem('td_autosk') === '1'; } catch (e) { }
 function useSkill(k) {
+  if (k === 'toc') {
+    if (S.over || !(S.hs > 0)) return; S.hs--; S.haT += KS.haT;
+    flash('⏩ Tăng tốc đánh: mọi tháp bắn nhanh x' + KS.haK + ' trong ' + KS.haT + ' giây'); for (const t of S.towers) burst(t.x, 1.2, t.z, 0xffd34d, 4, 1.6, 0.4, 0.06, 2, 0x664400); skUi(); return;
+  }
   if (S.over || !(S.sk[k] > 0)) return;
   if (k === 'bang') {
     S.sk.bang--; for (const e of S.enemies) if (!e.dead) { stun(e, KS.freezeT); burst(e.x, 0.6 * e.size + 0.3, e.z, 0xdff6ff, 4, 1.5, 0.5, 0.08, 2, 0x335566); }
@@ -1730,7 +1738,28 @@ function useAim(i) {
   }
   skUi();
 }
+function hasteTick(dt) {
+  if (S.haT > 0) { const a = Math.ceil(S.haT); S.haT = Math.max(0, S.haT - dt); if (Math.ceil(S.haT) !== a) skUi(); }
+  for (const k in S.acd) S.acd[k] -= dt;
+  if (AUTOSK && !S.over) autoSkill();
+}
+// tự dùng: chỉ dùng khi có quái trong sân; mỗi loại chờ hết tác dụng mới dùng lần tiếp
+function autoSkill() {
+  const live = S.enemies.filter(e => !e.dead && Math.abs(e.x) < COLS / 2 && Math.abs(e.z) < ROWS / 2); if (!live.length) return;
+  const ready = k => !(S.acd[k] > 0), cellOf = e => idx(Math.max(0, Math.min(COLS - 1, Math.floor(e.x + COLS / 2))), Math.max(0, Math.min(ROWS - 1, Math.floor(e.z + ROWS / 2))));
+  if (S.hs > 0 && S.haT <= 0 && ready('toc')) { useSkill('toc'); S.acd.toc = 1; }
+  if (S.sk.bang > 0 && ready('bang') && live.length >= 5) { useSkill('bang'); S.acd.bang = KS.freezeT + 1; }
+  if (S.sk.bom > 0 && ready('bom')) {
+    let best = null, bn = 0; for (const e of live) { const n = live.filter(o => (o.x - e.x) ** 2 + (o.z - e.z) ** 2 <= KS.bomR ** 2).length; if (n > bn) { bn = n; best = e; } }
+    if (best && (bn >= 3 || S.sk.bom >= KS.max)) { S.aim = 'bom'; useAim(cellOf(best)); S.acd.bom = 1.5; }
+  }
+  if (S.sk.dau > 0 && ready('dau')) {
+    const tg = live.filter(e => !(e.markT > 0)).sort((a, b) => b.hp - a.hp)[0];
+    if (tg) { S.aim = 'dau'; S.aimE = tg; useAim(cellOf(tg)); S.acd.dau = 2; }
+  }
+}
 function onKill(e, by) {
+  if (++S.ha >= KS.haNeed) { S.ha -= KS.haNeed; if (S.hs < KS.max) { S.hs++; flash('Nhận kỹ năng: ⏩ Tăng tốc đánh'); } }
   if (++S.kp >= KS.need) { S.kp -= KS.need; const ks = Object.keys(SKL).filter(k => S.sk[k] < KS.max); if (ks.length) { const k = ks[(Math.random() * ks.length) | 0]; S.sk[k]++; flash('Nhận thẻ kỹ năng: ' + SKL[k][0] + ' ' + SKL[k][1]); } }
   skUi();
   if (by) { const v0 = vetLv(by); by.kills = (by.kills || 0) + 1; const v1 = vetLv(by); if (v1 > v0) { floatText(by.x, 2.2, by.z, 'Cựu binh ' + PW.vet[v1][2] + '!', PW.vet[v1][3]); if (S.sel === by) select(by); } }
@@ -1881,7 +1910,7 @@ function newGame() {
   if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) { scene.remove(t.g); if (t.arw) scene.remove(t.arw); } }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0,
-    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, aim: null, autoT: 0, wallT: new Array(N).fill(0), rallyT: 0 };
+    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, ha: 0, hs: 0, haT: 0, acd: {}, aim: null, autoT: 0, wallT: new Array(N).fill(0), rallyT: 0 };
   calcCards(); calcWallAdj(); if ($('cards')) $('cards').style.display = 'none';
   S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); $('over').style.display = 'none';
 }
@@ -2096,10 +2125,10 @@ function update(dt) {
     e.g.position.set(e.x, 0, e.z);
   }
   // tháp
-  buffTick(dt);
+  buffTick(dt); hasteTick(dt);
   for (const t of S.towers) {
     const T = TOWERS[t.type], lv = t.lv;
-    t.cd -= dt;
+    t.cd -= dt * (S.haT > 0 ? KS.haK : 1);
     HIT = t; skillTower(t, dt);
     if (t.stun > 0) { t.stun -= dt; if (Math.random() < dt * 6) burst(t.x, 1, t.z, 0xffee88, 1, 1, 0.3, 0.05, 0, 0x886600); continue; }
     if (NEWTW.includes(t.type)) { newTower(t, dt); continue; }
@@ -2370,7 +2399,7 @@ $('pPow').addEventListener('click', ev => {
   else if (b.dataset.g) { const g = b.dataset.g; if (!(S.gems[g] > 0)) return; S.gems[g]--; if (o.gem) S.gems[o.gem] = (S.gems[o.gem] || 0) + 1; o.gem = g; burst(o.x, 1.2, o.z, GEMS[g][3], 10, 2, 0.5, 0.08, 4); floatText(o.x, 2, o.z, GEMS[g][0] + ' ' + GEMS[g][1], '#bff6ff'); select(o); }
   else if (b.dataset.w && o.wall !== undefined) { if (S.money < PW.wallUp || S.wallT[o.wall]) return; S.money -= PW.wallUp; S.wallT[o.wall] = +b.dataset.w; calcWallAdj(); wallDeco(o.wall); burst(cx(ci(o.wall)), 0.6, cz(ri(o.wall)), b.dataset.w === '1' ? 0xb8bcc4 : 0x6b4a2b, 8, 2, 0.4, 0.08); select(o); ui(); }
 });
-$('skb').addEventListener('click', ev => { const b = ev.target.closest('[data-s]'); if (b && !b.disabled) useSkill(b.dataset.s); });
+$('skb').addEventListener('click', ev => { if (ev.target.closest('[data-a]')) { AUTOSK = !AUTOSK; try { localStorage.setItem('td_autosk', AUTOSK ? '1' : '0'); } catch (e) { } flash(AUTOSK ? 'Tự dùng kỹ năng: Bật (có là dùng ngay)' : 'Tự dùng kỹ năng: Tắt'); return skUi(); } const b = ev.target.closest('[data-s]'); if (b && !b.disabled) useSkill(b.dataset.s); });
 $('cardBody').addEventListener('click', ev => { const b = ev.target.closest('[data-c]'); if (b) pickCard(+b.dataset.c); });
 $('bPerm').onclick = () => { permPanel(); $('perm').style.display = 'grid'; S.paused = true; ui(); };
 $('permClose').onclick = () => { $('perm').style.display = 'none'; S.paused = false; if (S.sel) select(S.sel); ui(); };
@@ -2563,7 +2592,7 @@ function saveGame() {
   const d = { v: 1, cols: COLS, rows: ROWS, money: S.money, hp: S.hp, wave: S.wave, countdown: S.countdown,
     walls: S.walls.map((w, i) => w ? i : -1).filter(i => i >= 0),
     towers: S.towers.map(t => ({ type: t.type, lv: t.lv, i: t.i, spent: t.spent, br: t.br, star: t.star, kills: t.kills, gem: t.gem, auto: !!t.auto })),
-    gems: S.gems, cards: S.cards, offer: S.offer, kp: S.kp, sk: S.sk, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0),
+    gems: S.gems, cards: S.cards, offer: S.offer, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0),
     enemies: S.enemies.filter(e => !e.dead).map(e => ({ type: e.type, tier: e.tier, boss: e.boss, hp: e.hp, maxHp: e.maxHp, reward: e.reward, x: e.x, z: e.z, cur: e.cur, tc: e.tc })),
     pending: [...S.queue, ...S.streams.flatMap(st => st.q)] };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
@@ -2575,7 +2604,7 @@ function loadGame() {
     for (const i of d.walls) placeWall(i);
     for (const o of d.towers) { const t = placeTower(o.i, o.type); Object.assign(t, { lv: o.lv, spent: o.spent, br: o.br ?? -1, star: o.star || 0, kills: o.kills || 0, gem: o.gem || null, auto: !!o.auto }); buildTowerMesh(t); }
     for (const x of d.wallT || []) { const i = x >> 2; if (S.walls[i]) { S.wallT[i] = x & 3; wallDeco(i); } } calcWallAdj();
-    S.kp = d.kp || 0; S.sk = Object.assign({ bom: 0, bang: 0, dau: 0 }, d.sk || {}); skUi(); S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
+    S.kp = d.kp || 0; S.ha = d.ha || 0; S.hs = d.hs || 0; S.haT = d.haT || 0; S.sk = Object.assign({ bom: 0, bang: 0, dau: 0 }, d.sk || {}); skUi(); S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
     for (const o of d.enemies) { spawn(o); const e = S.enemies[S.enemies.length - 1]; Object.assign(e, { hp: o.hp, maxHp: o.maxHp, x: o.x, z: o.z, cur: o.cur, tc: o.tc }); e.g.position.set(e.x, 0, e.z); }
     if (d.pending && d.pending.length) S.streams.push({ q: d.pending, t: 0 });
     Object.assign(S, { money: d.money, hp: d.hp, wave: d.wave, countdown: d.countdown });
