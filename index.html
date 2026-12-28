@@ -42,7 +42,8 @@ button:disabled{opacity:.45;cursor:default}
 #skb button.on{outline:3px solid #ffd34d}#skb .au{width:58px;height:auto;min-height:34px;font-size:11px;font-weight:700;line-height:1.15}#skb .au.on{background:#2f6b3a;outline:0}#skb button.act{background:#7a5a12}#skb button:disabled{opacity:.4}
 @media (max-height:500px){#skb{top:46px;gap:4px}#skb button{width:46px;height:40px;font-size:19px}}
 #bAutoM.on{background:#2f7d3a;color:#fff}
-#panel{position:fixed;right:10px;top:64px;width:230px;background:var(--panel);border-radius:14px;padding:12px;display:none}
+#panel{position:fixed;right:10px;top:64px;width:230px;background:var(--panel);border-radius:14px;padding:12px;display:none;max-height:calc(100vh - 160px);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+#panel .pbtn{position:sticky;bottom:-12px;margin:0 -12px -12px;padding:6px 12px 12px;background:#2a2119}#panel.pv .pbtn{display:none}
 #panel h3{margin:0 0 4px;font-size:17px}
 #panel .lv{color:var(--acc);font-size:13px;margin-bottom:6px}
 #panel table{width:100%;font-size:13px;border-collapse:collapse;margin-bottom:8px}
@@ -126,8 +127,8 @@ button:disabled{opacity:.45;cursor:default}
   <div id="pTags"></div>
   <table id="pStats"></table>
   <div id="pPow"></div>
-  <div class="row"><button id="bUp">Nâng cấp</button><button id="bSell">Bán</button></div>
-  <div class="row" style="margin-top:6px"><button id="bAuto">Tự nâng cấp: Tắt</button></div>
+  <div class="pbtn"><div class="row"><button id="bUp">Nâng cấp</button><button id="bSell">Bán</button></div>
+  <div class="row" style="margin-top:6px"><button id="bAuto">Tự nâng cấp: Tắt</button></div></div>
 </div>
 <div id="set"><div class="box"><h2>Cài đặt chỉ số</h2><p class="note">Thay đổi áp dụng khi bắt đầu ván mới. Bấm "Lưu & chơi ván mới" sẽ xóa ván đang chơi.</p><div id="setBody"></div><div class="row"><button id="sSave">Lưu &amp; chơi ván mới</button><button id="sDef">Khôi phục mặc định</button><button id="sClose">Đóng</button></div></div></div>
 <div id="menu"><div class="box"><h2>Chọn bản đồ &amp; chế độ</h2><p class="note">Mỗi bản đồ và chế độ lưu tiến trình riêng. Đổi bản đồ sẽ tải lại trang.</p><div id="menuBody"></div><div class="row"><button id="mGo">Vào chơi</button><button id="mClose">Đóng</button></div></div></div>
@@ -2237,18 +2238,18 @@ function apRoute() {
 }
 const apPow = (k, lv) => TOWERS[k].dmg[lv] * TOWERS[k].rate[lv] * (AP.hits[k] || 0) + (k === 'lua' ? TSK.burn[lv] * AP.hits.lua : 0);
 function apBest() {
-  const cells = []; for (let i = 0; i < N; i++) if (!S.towerAt[i] && !S.apSkip[i] && (B3 ? SLOT[i] : S.walls[i])) cells.push(i);
+  const cells = []; for (let i = 0; i < N; i++) if (!S.towerAt[i] && !S.apSkip[i] && !S.pre.some(o => o.i === i) && (B3 ? SLOT[i] : S.walls[i])) cells.push(i);
   if (!cells.length) return null;
-  const pts = apRoute(), kinds = TOOLS.map(t => t.k).filter(k => TOWERS[k] && k !== 'den' && !(k === 'trong' && S.towers.some(x => x.type === 'trong'))), cnt = {};
+  const pts = apRoute(), kinds = TOOLS.map(t => t.k).filter(k => TOWERS[k] && k !== 'den' && !(k === 'trong' && (S.towers.some(x => x.type === 'trong') || S.pre.some(o => o.k === 'trong')))), cnt = {};
   const cover = (x, z, R, r0 = 0) => { let s = 0; for (const p of pts) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d <= R * R && d >= r0 * r0) s += p.w; } return s; };
   // sức bắn đang có tại từng điểm trên đường và giá trị từng tháp, để chấm tháp băng và trống trận
   for (const p of pts) p.pow = 0;
-  const tws = S.towers.map(t => { cnt[t.type] = (cnt[t.type] || 0) + 1; const pw = apPow(t.type, t.lv), R = rng(t); let v = 0; for (const p of pts) if ((p.x - t.x) ** 2 + (p.z - t.z) ** 2 <= R * R) { p.pow += pw; v += pw * p.w; } return { x: t.x, z: t.z, v }; });
+  const tws = S.towers.map(t => { cnt[t.type] = (cnt[t.type] || 0) + 1; const pw = apPow(t.type, t.lv), R = t.type === 'xe' ? 99 : rng(t); let v = 0; for (const p of pts) if ((p.x - t.x) ** 2 + (p.z - t.z) ** 2 <= R * R) { p.pow += pw; v += pw * p.w; } return { x: t.x, z: t.z, v }; });
   let best = null;
   for (const i of cells) {
     const x = cx(ci(i)), z = cz(ri(i)), sand = SAND[i] ? TER.sandRange : 1;
     for (const k of kinds) {
-      const T = TOWERS[k], R = (T.range[0] + (CARD.rng[k] || 0)) * sand; let v;
+      const T = TOWERS[k], R = k === 'xe' ? 99 : (T.range[0] + (CARD.rng[k] || 0)) * sand; let v; // xe tìm quái khắp bản đồ
       if (k === 'trong') { v = 0; for (const t of tws) if ((t.x - x) ** 2 + (t.z - z) ** 2 <= R * R) v += t.v * TSK.buff[0]; }
       else {
         v = apPow(k, 0) * cover(x, z, R, k === 'mayda' ? TSK.minRange : 0);
@@ -2288,7 +2289,7 @@ function preTick(dt) {
   if ((S.preT -= dt) > 0) return; S.preT = 0.25; S.preRes = 0;
   for (let n = 0; n < S.pre.length; n++) {
     const o = S.pre[n];
-    if (o.k === 'wall' ? S.walls[o.i] : S.towerAt[o.i]) { preDel(n--); continue; }
+    if (o.k === 'wall' ? S.walls[o.i] : S.towerAt[o.i] || (o.k === 'trong' && S.towers.some(x => x.type === 'trong'))) { preDel(n--); continue; }
     if (!B3 && !S.walls[o.i] && !canWall(o.i)) continue; // quái đang đứng ở ô hoặc sẽ chặn kín đường: chờ, thử đơn sau
     const need = preNeed(o); if (S.money < need) { S.preRes = need; return; }
     if (!B3 && !S.walls[o.i]) placeWall(o.i); if (o.k !== 'wall') placeTower(o.i, o.k);
@@ -2771,7 +2772,7 @@ let curI = -1;
 const scr = i => { const v = new THREE.Vector3(cx(ci(i)), 0, cz(ri(i))).project(camera); return [v.x * camera.aspect, -v.y]; };
 addEventListener('keydown', e => {
   const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'SELECT' || tg.tagName === 'TEXTAREA')) return;
-  if (e.key === 'Escape') { setTool(null); select(null); if (typeof selEnemy === 'function') selEnemy(null); return; }
+  if (e.key === 'Escape') { if (S.aim) { S.aim = null; skUi(); return; } setTool(null); select(null); if (typeof selEnemy === 'function') selEnemy(null); return; }
   const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (D) {
     e.preventDefault();
@@ -2881,7 +2882,7 @@ function saveGame() {
   const d = { v: 1, cols: COLS, rows: ROWS, money: S.money, hp: S.hp, wave: S.wave, countdown: S.countdown,
     walls: S.walls.map((w, i) => w ? i : -1).filter(i => i >= 0),
     towers: S.towers.map(t => ({ type: t.type, lv: t.lv, i: t.i, spent: t.spent, br: t.br, star: t.star, kills: t.kills, gem: t.gem, auto: !!t.auto })),
-    gems: S.gems, cards: S.cards, offer: S.offer, pre: S.pre.map(o => [o.i, o.k]), ap: S.ap, apSkip: S.apSkip, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1) x >= 0),=>.filter(x => x >= 0), wallP: S.wallP.map(v => Math.round(v * 10) / 10),=> x >= 0),
+    gems: S.gems, cards: S.cards, offer: S.offer, pre: S.pre.map(o => [o.i, o.k]), ap: S.ap, apSkip: S.apSkip, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0), wallP: S.wallP.map(v => Math.round(v * 10) / 10),
     enemies: S.enemies.filter(e => !e.dead).map(e => ({ type: e.type, tier: e.tier, boss: e.boss, hp: e.hp, maxHp: e.maxHp, reward: e.reward, x: e.x, z: e.z, cur: e.cur, tc: e.tc })),
     pending: [...S.queue, ...S.streams.flatMap(st => st.q)] };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }

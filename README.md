@@ -25,7 +25,7 @@ Chỉ đổi nội dung game thì không cần đóng gói lại cả bộ cài:
 
 ```
 cd may-tinh
-npm run cap-nhat -- 1.6.0
+npm run cap-nhat -- 1.7.0
 ```
 
 Gửi `dist/cap-nhat/Cap-nhat-game-1.6.0.zip` (khoảng 250 KB) cho người chơi. Họ tải về thư mục Tải xuống (không giải nén) rồi mở game, game sẽ hỏi và tự cập nhật. File ở thư mục khác thì bấm F9 để chọn. Số phiên bản phải lớn hơn bản đang dùng.
