@@ -1700,7 +1700,7 @@ const PW = { asc: 4, ascDmg: 1.6, starDmg: 0.1, starMax: 5, skT: 5, skCd: 60, sk
   vet: [[50, 0.05, 'Đồng', '#e0a060'], [200, 0.10, 'Bạc', '#dfe6ee'], [500, 0.15, 'Vàng', '#ffd34d']],
   gemP: 0.03, gemBurnT: 3, gemBurn: 0.3, gemSlow: 0.3, gemSlowT: 2, gemShred: 1.3, gemShredT: 2, gemChain: 2, gemChainDmg: 0.3,
   cardEvery: 10, permPer: 5, permLv: 5, permDmg: 0.03, resoN: 3, resoR: 2, resoDmg: 0.1,
-  wallUp: 20, spikeDps: 5, spikeSuck: 0.02, mudSlow: 0.25, stunBoss: 0.3, shred: 1.3, brittle: 1.3 };
+  wallUp: 20, spikeDps: 5, spikeSuck: 0.02, spikeMax: 150, mudSlow: 0.25, stunBoss: 0.3, shred: 1.3, brittle: 1.3 };
 // 2 nhánh cấp 4 mỗi dòng tháp: [tên nhánh, hiệu ứng, tên kỹ năng, mô tả kỹ năng]
 const ASC = {
   cung: [['Cung xuyên giáp', 'Tên xuyên 3 quái, bỏ qua giáp', 'Mũi tên thần', '1 phát gấp 10 sát thương vào quái máu cao nhất'], ['Cung mưa tên', 'Mỗi lần bắn 3 mũi', 'Mưa tên', 'Vùng 2 ô, sát thương liên tục 5 giây']],
@@ -1911,7 +1911,7 @@ function spikeSuck(e) {
   const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !ADJG[idx(c, r)]) return;
   let n = 0;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || c2 >= COLS || r2 >= ROWS) continue; const j = idx(c2, r2);
-    if (S.wallT[j] !== 1 || !S.walls[j]) continue; const l0 = spikeLv(j); S.wallP[j] = (S.wallP[j] || 0) + e.maxHp * PW.spikeSuck; n++;
+    if (S.wallT[j] !== 1 || !S.walls[j]) continue; const l0 = spikeLv(j); S.wallP[j] = Math.min(PW.spikeMax - PW.spikeDps, (S.wallP[j] || 0) + e.maxHp * PW.spikeSuck); n++;
     burst(cx(c2), 0.7, cz(r2), 0xd02a2a, 3, 1.2, 0.4, 0.07, 2, 0x660000); if (spikeLv(j) !== l0) wallDeco(j); }
   if (n) calcWallAdj();
 }
@@ -1959,7 +1959,7 @@ function powPanel(o) {
   const el = $('pPow'); if (!o) { el.innerHTML = ''; return; }
   if (o.wall !== undefined) {
     const w = S.wallT[o.wall];
-    el.innerHTML = B3 ? '' : w ? `<p>${w === 1 ? '🌵 Tường gai: ' + Math.round(PW.spikeDps + (S.wallP[o.wall] || 0)) + ' sát thương/giây cho quái đi sát (hút máu quái chết cạnh tường để mạnh dần)' : '🟫 Tường bùn: quái đi sát chậm ' + PW.mudSlow * 100 + '%'}</p>`
+    el.innerHTML = B3 ? '' : w ? `<p>${w === 1 ? '🌵 Tường gai: ' + Math.round(PW.spikeDps + (S.wallP[o.wall] || 0)) + '/' + PW.spikeMax + ' sát thương/giây cho quái đi sát (hút máu quái chết cạnh tường để mạnh dần)' : '🟫 Tường bùn: quái đi sát chậm ' + PW.mudSlow * 100 + '%'}</p>`
       : `<div class="row"><button data-w="1"${S.money < PW.wallUp ? ' disabled' : ''}>🌵 Gai +${PW.wallUp}</button><button data-w="2"${S.money < PW.wallUp ? ' disabled' : ''}>🟫 Bùn +${PW.wallUp}</button></div>`;
     return;
   }
