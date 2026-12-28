@@ -87,8 +87,9 @@ button:disabled{opacity:.45;cursor:default}
 #rot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:var(--panel);border-radius:14px;text-align:center;padding:16px 20px;font-weight:600;max-width:80vw}
 @media (orientation:portrait) and (max-width:700px){#rot{display:grid}}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600}
-@media (max-width:1600px){#title{display:none}}
-@media (min-width:701px) and (max-width:1480px) and (min-height:501px){#top{gap:5px}.stat{padding:6px 7px;font-size:13px}}
+@media (max-width:1880px){#title{display:none}}
+@media (min-width:701px) and (max-width:1700px) and (min-height:501px){#top{gap:5px}.stat{padding:6px 7px;font-size:13px}}
+@media (min-width:701px) and (max-width:1340px) and (min-height:501px){#top{gap:4px}.stat{padding:6px 6px}}
 @media (max-width:700px){#panel{width:200px;top:56px;padding:10px}.stat{padding:4px 8px;font-size:13px}#title{font-size:14px}}
 /* điện thoại nằm ngang: thanh trên và thanh công cụ gọn lại để chừa chỗ cho bản đồ */
 @media (max-height:500px){#title{display:none}#top{gap:5px;padding:5px max(8px,env(safe-area-inset-left))}.stat{padding:3px 8px;font-size:12px;min-height:34px}
@@ -106,6 +107,7 @@ button:disabled{opacity:.45;cursor:default}
   <button id="bWave" class="stat">Bắt đầu</button>
   <button id="bView" class="stat">Nhìn từ trên</button>
   <button id="bQual" class="stat">Nét: Cao</button>
+  <button id="bSnd" class="stat" title="Âm thanh: To / Nhỏ / Tắt">🔊</button>
   <button id="bShake" class="stat">Rung: Bật</button>
   <button id="bSpeed" class="stat">x1</button>
   <button id="bAutoM" class="stat">🔁 Tự nâng</button>
@@ -1663,6 +1665,80 @@ function wallModel() {
   return inkMerge(g, null, 1.04);
 }
 
+// ================= ÂM THANH =================
+// tạo bằng công thức ngay trong máy (không cần file âm thanh); mỗi tiếng gồm nhiều lớp:
+// [dạng sóng, tần số đầu, tần số cuối, độ dài (s), độ to, trễ (s), thời gian vào (s)]; 'on' = tiếng ồn, tần số là ngưỡng lọc; 'onc' = ồn đã bỏ tiếng trầm
+const SND = {
+  // tháp bắn: v = độ to, g = khoảng cách ngắn nhất giữa 2 lần phát (s)
+  cung: { v: 0.38, g: 0.07, l: [['tri', 520, 180, 0.12, 0.8], ['onc', 5000, 1500, 0.09, 0.5]] },
+  phao: { v: 0.45, g: 0.09, l: [['sin', 170, 45, 0.28, 1], ['on', 1800, 200, 0.22, 0.8]] },
+  sung: { v: 0.26, g: 0.06, l: [['on', 4500, 700, 0.07, 1], ['sin', 260, 90, 0.06, 0.6]] },
+  nem: { v: 0.26, g: 0.08, l: [['onc', 1200, 4500, 0.16, 0.9, 0, 0.05], ['tri', 900, 1500, 0.1, 0.15]] },
+  dien: { v: 0.24, g: 0.09, l: [['saw', 120, 95, 0.2, 0.6], ['onc', 7000, 2500, 0.18, 0.8], ['sq', 1700, 300, 0.09, 0.2]] },
+  xe: { v: 0.26, g: 0.2, l: [['saw', 70, 130, 0.35, 0.8, 0, 0.04], ['on', 500, 900, 0.32, 0.5, 0, 0.04]] },
+  bang: { v: 0.22, g: 0.12, l: [['sin', 1800, 1200, 0.35, 0.4], ['sin', 2700, 2100, 0.28, 0.3, 0.03], ['onc', 8000, 3000, 0.25, 0.4, 0, 0.03]] },
+  lua: { v: 0.16, g: 0.16, l: [['on', 900, 1500, 0.3, 1, 0, 0.08], ['onc', 3000, 1500, 0.24, 0.3, 0, 0.06]] },
+  tia: { v: 0.38, g: 0.09, l: [['on', 7000, 500, 0.12, 1], ['on', 900, 200, 0.45, 0.45, 0.03], ['sin', 220, 60, 0.12, 0.7]] },
+  trong: { v: 0.26, g: 1, l: [['sin', 130, 62, 0.3, 1], ['sin', 150, 72, 0.25, 0.7, 0.22], ['on', 700, 200, 0.05, 0.4], ['on', 700, 200, 0.05, 0.3, 0.22]] },
+  doc: { v: 0.26, g: 0.1, l: [['sin', 180, 420, 0.1, 0.8], ['sin', 240, 560, 0.09, 0.6, 0.08], ['sin', 200, 480, 0.08, 0.5, 0.16]] },
+  mayda: { v: 0.32, g: 0.1, l: [['saw', 90, 55, 0.12, 0.4], ['on', 1200, 300, 0.12, 0.8], ['onc', 700, 1800, 0.22, 0.4, 0.05, 0.06]] },
+  // trúng đích, quái, căn cứ
+  no: { v: 0.42, g: 0.09, l: [['on', 2600, 120, 0.45, 1], ['sin', 110, 36, 0.4, 0.9]] },
+  noTo: { v: 0.65, g: 0.2, l: [['on', 3200, 90, 0.95, 1], ['sin', 95, 28, 0.8, 1], ['on', 6000, 1200, 0.12, 0.5]] },
+  chet: { v: 0.2, g: 0.07, l: [['sin', 420, 130, 0.13, 1], ['on', 1400, 400, 0.08, 0.5]] },
+  boss: { v: 0.55, g: 1, l: [['saw', 62, 48, 1.3, 0.8, 0, 0.12], ['saw', 93, 71, 1.3, 0.5, 0, 0.2], ['on', 400, 150, 1.2, 0.5, 0, 0.15]] },
+  matMau: { v: 0.5, g: 0.15, l: [['sin', 140, 50, 0.35, 1], ['sq', 330, 220, 0.22, 0.25, 0.02], ['on', 900, 150, 0.2, 0.6]] },
+  trom: { v: 0.35, g: 0.2, l: [['tri', 1400, 1100, 0.09, 0.7], ['tri', 1050, 800, 0.09, 0.7, 0.08], ['tri', 780, 520, 0.16, 0.7, 0.16]] },
+  // thao tác
+  xay: { v: 0.36, g: 0.06, l: [['sin', 190, 80, 0.13, 1], ['on', 1600, 300, 0.09, 0.8]] },
+  nang: { v: 0.32, g: 0.12, l: [['tri', 523, 523, 0.16, 0.7], ['tri', 659, 659, 0.16, 0.7, 0.08], ['tri', 784, 784, 0.16, 0.7, 0.16], ['tri', 1047, 1047, 0.4, 0.8, 0.24]] },
+  ban: { v: 0.3, g: 0.1, l: [['sin', 1900, 1900, 0.14, 0.7], ['sin', 2500, 2500, 0.3, 0.8, 0.07]] },
+  nut: { v: 0.16, g: 0.05, l: [['tri', 760, 560, 0.05, 1]] },
+  the: { v: 0.3, g: 0.2, l: [['sin', 880, 880, 0.25, 0.7], ['sin', 1320, 1320, 0.45, 0.7, 0.1]] },
+  // lượt, kỹ năng, thua
+  luot: { v: 0.36, g: 0.5, l: [['saw', 220, 220, 0.22, 0.35, 0, 0.03], ['tri', 220, 220, 0.22, 0.6, 0, 0.03], ['saw', 330, 330, 0.55, 0.35, 0.2, 0.03], ['tri', 330, 330, 0.55, 0.6, 0.2, 0.03]] },
+  dongBang: { v: 0.42, g: 0.3, l: [['sin', 2400, 700, 0.9, 0.4], ['sin', 3100, 1300, 0.7, 0.3, 0.06], ['onc', 9000, 1500, 0.8, 0.6, 0, 0.05]] },
+  danhDau: { v: 0.32, g: 0.2, l: [['sq', 980, 980, 0.07, 0.4], ['sq', 1470, 1470, 0.16, 0.4, 0.09]] },
+  tangToc: { v: 0.36, g: 0.3, l: [['saw', 180, 900, 0.45, 0.4, 0, 0.05], ['onc', 1000, 6000, 0.45, 0.5, 0, 0.15]] },
+  thua: { v: 0.5, g: 1, l: [['tri', 392, 392, 0.35, 0.8], ['tri', 330, 330, 0.35, 0.8, 0.28], ['tri', 262, 262, 0.35, 0.8, 0.56], ['tri', 196, 185, 1.1, 1, 0.84]] },
+};
+function sndMake(d, R) {
+  const n = Math.ceil(Math.max(...d.l.map(([, , , L, , t0 = 0]) => t0 + L)) * R), o = new Float32Array(n);
+  for (const [w, f0, f1, L, v, t0 = 0, a = 0.003] of d.l) {
+    let ph = 0, lp = 0, lp2 = 0, lo = 0; const s0 = Math.floor(t0 * R), m = Math.floor(L * R);
+    for (let i = 0; i < m && s0 + i < n; i++) {
+      const k = i / m, f = f0 * Math.pow(f1 / f0, k), env = Math.min(1, i / (a * R)) * Math.exp(-4 * k) * Math.min(1, (1 - k) * 8); let y;
+      if (w[0] === 'o') { const c = 1 - Math.exp(-2 * Math.PI * f / R); lp += c * (Math.random() * 2 - 1 - lp); lp2 += c * (lp - lp2); y = lp2 * 1.6; if (w === 'onc') { lo += 0.12 * (y - lo); y = (y - lo) * 1.6; } }
+      else { ph += f / R; const q = ph % 1; y = w === 'sin' ? Math.sin(2 * Math.PI * q) : w === 'tri' ? 1 - 4 * Math.abs(q - 0.5) : w === 'sq' ? (q < 0.5 ? 1 : -1) * 0.6 : (2 * q - 1) * 0.7; }
+      o[s0 + i] += y * v * env;
+    }
+  }
+  let mx = 1e-6; for (const y of o) mx = Math.max(mx, Math.abs(y)); for (let i = 0; i < n; i++) o[i] *= 0.95 / mx; return o;
+}
+const VOLS = [0, 0.35, 0.9]; // Tắt, Nhỏ, To
+let sndLv = 2; try { const v = localStorage.getItem('td_tieng'); if (v !== null && VOLS[+v] !== undefined) sndLv = +v; } catch (e) { }
+let AC = null, sndOut = null, sndN = 0; const sndBuf = {}, sndAt = {};
+// trình duyệt chỉ cho phát tiếng sau khi người chơi bấm chuột hoặc phím lần đầu
+function sndInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)(); sndOut = AC.createGain(); const c = AC.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 6; sndOut.connect(c); c.connect(AC.destination); sndOut.nen = c; sndVol();
+  } catch (e) { AC = null; }
+}
+const sndVol = () => { if (sndOut) sndOut.gain.setTargetAtTime(document.hasFocus() ? VOLS[sndLv] : 0, AC.currentTime, 0.03); };
+// phát 1 tiếng; x = vị trí trên bản đồ để nghe lệch trái/phải
+function snd(k, x) {
+  if (!AC || !sndLv || AC.state !== 'running' || !document.hasFocus()) return;
+  const d = SND[k], now = AC.currentTime; if (now - (sndAt[k] ?? -9) < d.g || (sndN >= 20 && d.v < 0.4)) return; sndAt[k] = now;
+  let b = sndBuf[k]; if (!b) { const o = sndMake(d, AC.sampleRate); b = sndBuf[k] = AC.createBuffer(1, o.length, AC.sampleRate); b.copyToChannel(o, 0); }
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.value = d.v; s.connect(g); let end = g;
+  if (x !== undefined) { s.playbackRate.value = 0.94 + Math.random() * 0.12; if (AC.createStereoPanner) { end = AC.createStereoPanner(); end.pan.value = Math.max(-0.6, Math.min(0.6, x / COLS * 1.2)); g.connect(end); } }
+  end.connect(sndOut); sndN++; s.onended = () => { sndN--; end.disconnect(); }; s.start();
+}
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, sndInit, true);
+addEventListener('blur', () => sndVol()); addEventListener('focus', () => sndVol());
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) snd('nut'); }, true);
+
 // ================= HIỆU ỨNG =================
 const fx = [], FXMAX = 450;
 const back = k => 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;
@@ -1670,6 +1746,7 @@ const back = k => 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;
 const kickC = s => s < 0.04 ? s / 0.04 : s > 0.6 ? 0 : Math.exp(-(s - 0.04) * 11) * Math.cos((s - 0.04) * 20);
 const easeO = k => 1 - (1 - k) ** 3, easeIO = k => k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
 function boom(x, z, r, color = 0xffaa33, y = 0.3) {
+  snd(r >= 2 ? 'noTo' : 'no', x);
   const m = new THREE.Mesh(G.sph, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })); m.position.set(x, y, z); scene.add(m);
   fx.push({ m, t: 0, life: 0.35, keep: true, upd(k) { m.scale.setScalar(r * 2 * (0.25 + 0.9 * Math.sqrt(k))); m.material.opacity = 0.85 * (1 - k); } });
 }
@@ -1819,12 +1896,12 @@ function skUi() {
 let AUTOSK = false; try { AUTOSK = localStorage.getItem('td_autosk') === '1'; } catch (e) { }
 function useSkill(k) {
   if (k === 'toc') {
-    if (S.over || !(S.hs > 0)) return; S.hs--; S.haT += KS.haT;
+    if (S.over || !(S.hs > 0)) return; S.hs--; S.haT += KS.haT; snd('tangToc');
     flash('⏩ Tăng tốc đánh: mọi tháp bắn nhanh x' + KS.haK + ' trong ' + KS.haT + ' giây'); for (const t of S.towers) burst(t.x, 1.2, t.z, 0xffd34d, 4, 1.6, 0.4, 0.06, 2, 0x664400); skUi(); return;
   }
   if (S.over || !(S.sk[k] > 0)) return;
   if (k === 'bang') {
-    S.sk.bang--; for (const e of S.enemies) if (!e.dead) { stun(e, KS.freezeT); burst(e.x, 0.6 * e.size + 0.3, e.z, 0xdff6ff, 4, 1.5, 0.5, 0.08, 2, 0x335566); }
+    S.sk.bang--; snd('dongBang'); for (const e of S.enemies) if (!e.dead) { stun(e, KS.freezeT); burst(e.x, 0.6 * e.size + 0.3, e.z, 0xdff6ff, 4, 1.5, 0.5, 0.08, 2, 0x335566); }
     flash('❄️ Đóng băng cả bản đồ ' + KS.freezeT + ' giây'); shake(0.15); skUi(); return;
   }
   S.aim = S.aim === k ? null : k; if (S.aim) flash(SKL[k][2]); skUi();
@@ -1838,7 +1915,7 @@ function useAim(i) {
   } else if (k === 'dau') {
     let b = S.aimE && !S.aimE.dead ? S.aimE : null, bd = b ? 0 : 2.25; S.aimE = null; for (const e of S.enemies) { if (e.dead) continue; const dd = (e.x - x) ** 2 + (e.z - z) ** 2; if (dd < bd) { bd = dd; b = e; } }
     if (!b) { flash('Không có quái ở chỗ đó'); S.aim = k; return skUi(); }
-    b.markT = KS.markT; S.sk.dau--; floatText(b.x, 1.6 * b.size + 0.6, b.z, '🎯 +' + Math.round((KS.markK - 1) * 100) + '% sát thương', '#ff6655');
+    b.markT = KS.markT; S.sk.dau--; snd('danhDau'); floatText(b.x, 1.6 * b.size + 0.6, b.z, '🎯 +' + Math.round((KS.markK - 1) * 100) + '% sát thương', '#ff6655');
   }
   skUi();
 }
@@ -1863,9 +1940,10 @@ function autoSkill() {
   }
 }
 function onKill(e, by) {
+  snd('chet', e.x);
   spikeSuck(e);
-  if (++S.ha >= KS.haNeed) { S.ha -= KS.haNeed; if (S.hs < KS.max) { S.hs++; flash('Nhận kỹ năng: ⏩ Tăng tốc đánh'); } }
-  if (++S.kp >= KS.need) { S.kp -= KS.need; const ks = Object.keys(SKL).filter(k => S.sk[k] < KS.max); if (ks.length) { const k = ks[(Math.random() * ks.length) | 0]; S.sk[k]++; flash('Nhận thẻ kỹ năng: ' + SKL[k][0] + ' ' + SKL[k][1]); } }
+  if (++S.ha >= KS.haNeed) { S.ha -= KS.haNeed; if (S.hs < KS.max) { S.hs++; snd('the'); flash('Nhận kỹ năng: ⏩ Tăng tốc đánh'); } }
+  if (++S.kp >= KS.need) { S.kp -= KS.need; const ks = Object.keys(SKL).filter(k => S.sk[k] < KS.max); if (ks.length) { const k = ks[(Math.random() * ks.length) | 0]; S.sk[k]++; snd('the'); flash('Nhận thẻ kỹ năng: ' + SKL[k][0] + ' ' + SKL[k][1]); } }
   skUi();
   if (by) { const v0 = vetLv(by); by.kills = (by.kills || 0) + 1; const v1 = vetLv(by); if (v1 > v0) { floatText(by.x, 2.2, by.z, 'Cựu binh ' + PW.vet[v1][2] + '!', PW.vet[v1][3]); if (S.sel === by) select(by); } }
   if (Math.random() < PW.gemP * (CARD.gem ? 2 : 1)) { const ks = Object.keys(GEMS), g = ks[(Math.random() * ks.length) | 0]; S.gems[g] = (S.gems[g] || 0) + 1; floatText(e.x, 1.8 * e.size + 0.6, e.z, GEMS[g][0] + ' ' + GEMS[g][1], '#bff6ff'); }
@@ -1991,7 +2069,7 @@ function showCards() {
 function pickCard(k) {
   const c = S.offer && S.offer[k]; if (!c) return; S.offer = null; $('cards').style.display = 'none';
   if (c.k === 'heal') S.hp += 10; else if (c.k === 'cash') S.money += 30 * c.w;
-  (S.cards ||= []).push(c); calcCards(); flash('Đã chọn: ' + cardText(c)); if (S.sel) select(S.sel); ui();
+  (S.cards ||= []).push(c); snd('the'); calcCards(); flash('Đã chọn: ' + cardText(c)); if (S.sel) select(S.sel); ui();
 }
 // bảng thông tin thăng hoa / ngọc / cựu binh trong khung tháp
 function powPanel(o) {
@@ -2040,6 +2118,7 @@ function canWall(i) {
   return true;
 }
 function placeWall(i) {
+  snd('xay', cx(i % COLS));
   const g = wallModel(), wx = cx(i % COLS), wz = cz((i / COLS) | 0); g.position.set(wx, 2, wz); g.userData.cell = i; scene.add(g);
   fx.push({ m: null, t: 0, life: 0.25, upd(k) { g.position.y = 2 * (1 - k * k); }, fin() { g.position.y = 0; burst(wx, 0.1, wz, 0xa08a70, 6, 1.5, 0.4, 0.1); } });
   S.walls[i] = g; S.money -= WC(); S.dist = bfs(wallMask()); drawPath();
@@ -2047,7 +2126,7 @@ function placeWall(i) {
 function removeWall(i) { scene.remove(S.walls[i]); freeMerged(S.walls[i]); S.walls[i] = null; if (S.wallT[i]) { S.wallT[i] = 0; S.wallP[i] = 0; calcWallAdj(); } S.dist = bfs(wallMask()); drawPath(); }
 function placeTower(i, type) {
   const t = { type, lv: 0, i, cd: 0, spent: TOWERS[type].cost, x: cx(i % COLS), z: cz((i / COLS) | 0), carOut: false, carN: 0, br: -1, star: 0, kills: 0, gem: null };
-  S.money -= TOWERS[type].cost; buildTowerMesh(t); S.towers.push(t); S.towerAt[i] = t; relight(); return t;
+  S.money -= TOWERS[type].cost; snd('xay', t.x); buildTowerMesh(t); S.towers.push(t); S.towerAt[i] = t; relight(); return t;
 }
 function buildTowerMesh(t) {
   if (t.g) { scene.remove(t.g); freeMerged(t.g); }
@@ -2068,9 +2147,9 @@ const upPrice = t => { if (t.type === 'den') return 0; const c = TOWERS[t.type].
 function upgrade(t, br) {
   const p = upPrice(t); if (!p || S.money < p) return; S.money -= p; t.spent += p; let txt;
   if (t.lv < 2) { t.lv++; txt = 'Cấp ' + (t.lv + 1); } else if (t.br < 0) { t.br = br ?? (t.i % 2); t.skCd = PW.skFirst; txt = 'Cấp 4: ' + ASC[t.type][t.br][0]; } else { t.star = (t.star || 0) + 1; txt = '★'.repeat(t.star); }
-  buildTowerMesh(t); burst(t.x, 1, t.z, 0xffcc33, 16, 3, 0.7, 0.1, 9, 0x664400); wave(t.x, t.z, 1.2, 0xffcc33); floatText(t.x, 2, t.z, txt, '#ffe08a'); ui(); if (!t.autoUp || S.sel === t) select(t);
+  snd('nang', t.x); buildTowerMesh(t); burst(t.x, 1, t.z, 0xffcc33, 16, 3, 0.7, 0.1, 9, 0x664400); wave(t.x, t.z, 1.2, 0xffcc33); floatText(t.x, 2, t.z, txt, '#ffe08a'); ui(); if (!t.autoUp || S.sel === t) select(t);
 }
-function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); if (t.arw) scene.remove(t.arw); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; if (S.ap) S.apSkip[t.i] = 1; /* người chơi vừa bán thì không tự đặt lại ô này */ relight(); ui(); }
+function sellTower(t) { snd('ban', t.x); S.money += Math.round(t.spent * CFG.sellRate); burst(t.x, 0.8, t.z, TOWERS[t.type].color, 10, 2.5, 0.5, 0.12); floatText(t.x, 1.6, t.z, '+' + Math.round(t.spent * CFG.sellRate)); scene.remove(t.g); if (t.arw) scene.remove(t.arw); S.towers.splice(S.towers.indexOf(t), 1); S.towerAt[t.i] = null; if (S.ap) S.apSkip[t.i] = 1; /* người chơi vừa bán thì không tự đặt lại ô này */ relight(); ui(); }
 // bản đồ đêm: tháp nằm trong vùng soi của tháp đèn thì bắn đủ tầm
 function relight() { calcReso(); const R = TOWERS.den.range[0] + 0.01; for (const t of S.towers) t.lit = S.towers.some(o => o.type === 'den' && Math.hypot(o.x - t.x, o.z - t.z) <= R); }
 const rng = t => (TOWERS[t.type].range[t.lv] + rngAdd(t)) * rngMul(t) * (DARK && !t.lit ? NIGHT : 1) * (SAND[t.i] ? TER.sandRange : 1);
@@ -2117,7 +2196,7 @@ function makeWave(w) {
 function startWave() {
   if (S.over) return;
   S.wave++; if (S.wave % PW.cardEvery === 0 && !S.offer) offerCards(); const q = makeWave(S.wave); const b0 = S.enemies.filter(e => Math.abs(e.x) > COLS / 2 + 0.5 || Math.abs(e.z) > ROWS / 2 + 0.5).length; q.forEach((s, k) => spawn(s, k + b0 + (b0 % 2))); S.countdown = -1;  // cả lượt ra cùng lúc (xếp đội hình sau cổng), song song với lượt đang chạy
-  const b = q.find(s => s.boss); flash(b ? 'Lượt ' + S.wave + ': BOSS xuất hiện!' : 'Lượt ' + S.wave);
+  const b = q.find(s => s.boss); snd(b ? 'boss' : 'luot'); flash(b ? 'Lượt ' + S.wave + ': BOSS xuất hiện!' : 'Lượt ' + S.wave);
   ui();
 }
 function spawn(s, k = 0) {
@@ -2329,8 +2408,8 @@ function update(dt) {
         e.tc = nextCell(e.cur); if (e.tc === e.cur) break;
       }
     }
-    if (e.reached && e.type === 'trom') { const v = Math.min(S.money, SK.steal[e.tier] || SK.steal[0]); S.money -= v; scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xffcc33, 14, 3, 0.6, 0.1, 9, 0x664400); floatText(e.x, 2, e.z, '-' + v + ' vàng', '#ffcc33'); continue; }
-    if (e.reached) { S.hp -= e.dmg; scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xff4433, 14, 3); wave(e.x, e.z, 1.5, 0xff4433); shake(0.25); baseHitT = 0.3; floatText(e.x, 2, e.z, '-' + e.dmg, '#ff6655'); if (S.hp <= 0) { S.hp = 0; gameOver(); } continue; }
+    if (e.reached && e.type === 'trom') { const v = Math.min(S.money, SK.steal[e.tier] || SK.steal[0]); S.money -= v; scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xffcc33, 14, 3, 0.6, 0.1, 9, 0x664400); floatText(e.x, 2, e.z, '-' + v + ' vàng', '#ffcc33'); snd('trom', e.x); continue; }
+    if (e.reached) { S.hp -= e.dmg; snd('matMau', e.x); scene.remove(e.g); freeMerged(e.g); burst(e.x, 1, e.z, 0xff4433, 14, 3); wave(e.x, e.z, 1.5, 0xff4433); shake(0.25); baseHitT = 0.3; floatText(e.x, 2, e.z, '-' + e.dmg, '#ff6655'); if (S.hp <= 0) { S.hp = 0; gameOver(); } continue; }
     e.g.position.set(e.x, 0, e.z);
   }
   // tháp
@@ -2350,8 +2429,8 @@ function update(dt) {
     if (T.kind === 'zap') {
       const ch = chainFrom(tg, t.br === 0 ? 10 : T.chain[lv], t.br === 0 ? 2.4 : 1.8), pts = [new THREE.Vector3(t.x, 0.62 + (pedH(t.type, lv) + t.A.zapY) * TS, t.z)];
       for (const e of ch) { hurt(e, dmgOf(t), t.type); stun(e, t.br === 1 ? 0.5 : TT.zapStun[lv]); pts.push(new THREE.Vector3(e.x, 0.6 * e.size + 0.3, e.z)); }
-      bolt(pts);
-    } else { fire(t, tg); if (t.type === 'cung' && t.br === 1) for (const e of targetsIn(t.x, t.z, rng(t), 2, tg)) fire(t, e); }
+      snd('dien', t.x); bolt(pts);
+    } else { snd(t.type, t.x); fire(t, tg); if (t.type === 'cung' && t.br === 1) for (const e of targetsIn(t.x, t.z, rng(t), 2, tg)) fire(t, e); }
   }
   HIT = null; cloudTick(dt); zoneTick(dt); if (S.rallyT > 0) S.rallyT -= dt;
   // đạn (bay cong, bám mục tiêu)
@@ -2433,10 +2512,11 @@ function lob(t, tg, g, sp, arc, on) {
 }
 function newTower(t, dt) {
   const T = TOWERS[t.type], lv = t.lv, R = tRange(t);
-  if (t.type === 'trong') { if (Math.random() < dt * 1.5) wave(t.x, t.z, 1.6, 0xffd55a); return; }
+  if (t.type === 'trong') { if (Math.random() < dt * 1.5) { wave(t.x, t.z, 1.6, 0xffd55a); if (S.enemies.length && Math.random() < 0.35) snd('trong', t.x); } return; }
   const tg = t.type === 'mayda' ? targetMin(t, TSK.minRange, R) : t.type === 'tia' ? targetLow(t, R) : targetFor(t.x, t.z, R);
   if (tg) { t.aim = Math.atan2(tg.x - t.x, tg.z - t.z); t.idle = 0; } else t.idle = (t.idle || 0) + dt;
   if (!tg || t.cd > 0) return;
+  snd(t.type, t.x);
   t.cd = 1 / (T.rate[lv] * rateMul(t)); t.kick = 0.12; t.fireT = 0;
   let D = dmgOf(t);
   if (t.type === 'bang') {
@@ -2525,14 +2605,14 @@ function hit(s) {
   HIT = null;
 }
 function launchCar(t, tg, n) {
-  n = n || (t.br === 1 ? 2 : 1);
+  n = n || (t.br === 1 ? 2 : 1); snd('xe', t.x);
   for (let k = 0; k < n; k++) {
     const c = carModel(t.lv); c.position.set(t.x + (k - (n - 1) / 2) * 0.3, 0.05, t.z); c.scale.setScalar(t.br === 1 ? 1.1 : 1.4); scene.add(c);
     t.carN = (t.carN || 0) + 1; S.cars.push({ g: c, t, tg, mul: t.br === 0 ? 2 : t.br === 1 ? 0.6 : 1 });
   }
   t.carOut = true; if (t.A.car) t.A.car.visible = false;
 }
-function gameOver() { if (S.over) return; S.over = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } const pg = Math.floor(Math.max(0, S.wave - 1) / PW.permPer); PERM.pts += pg; savePerm(); $('oText').textContent = 'Bạn đã thủ được ' + Math.max(0, S.wave - 1) + ' lượt (thua ở lượt ' + S.wave + '). Nhận ' + pg + ' điểm cường hóa (bấm "Cường hóa" để dùng).'; $('over').style.display = 'grid'; }
+function gameOver() { if (S.over) return; S.over = true; snd('thua'); try { localStorage.removeItem(SAVE_KEY); } catch (e) { } const pg = Math.floor(Math.max(0, S.wave - 1) / PW.permPer); PERM.pts += pg; savePerm(); $('oText').textContent = 'Bạn đã thủ được ' + Math.max(0, S.wave - 1) + ' lượt (thua ở lượt ' + S.wave + '). Nhận ' + pg + ' điểm cường hóa (bấm "Cường hóa" để dùng).'; $('over').style.display = 'grid'; }
 
 // ================= GIAO DIỆN =================
 const $ = id => document.getElementById(id);
@@ -2670,7 +2750,7 @@ $('permReset').onclick = () => { for (const k in PERM.lv) { const l = PERM.lv[k]
 $('permBody').addEventListener('click', ev => { const b = ev.target.closest('[data-p]'); if (!b) return; const k = b.dataset.p, l = PERM.lv[k] || 0; if (l >= PW.permLv || PERM.pts < l + 1) return; PERM.pts -= l + 1; PERM.lv[k] = l + 1; savePerm(); permPanel(); });
 $('bSell').onclick = () => {
   const o = S.sel; if (!o) return;
-  if (o.type) sellTower(o); else { S.money += Math.round((CFG.wallCost + (S.wallT[o.wall] ? PW.wallUp : 0)) * CFG.sellRate); removeWall(o.wall); }
+  if (o.type) sellTower(o); else { S.money += Math.round((CFG.wallCost + (S.wallT[o.wall] ? PW.wallUp : 0)) * CFG.sellRate); removeWall(o.wall); snd('ban'); }
   select(null); ui();
 };
 $('bWave').onclick = () => startWave();
@@ -2686,6 +2766,9 @@ $('bQual').textContent = 'Nét: ' + (QNAME[quality] || 'Cao');
 const shakeTxt = () => { $('bShake').textContent = 'Rung: ' + (shakeOn ? 'Bật' : 'Tắt'); };
 $('bShake').onclick = () => { shakeOn = !shakeOn; if (!shakeOn) shakeT = shakeA = 0; try { localStorage.setItem('td_rung', shakeOn ? 'bat' : 'tat'); } catch (e) { } shakeTxt(); };
 shakeTxt();
+const sndTxt = () => { $('bSnd').textContent = ['🔇', '🔉', '🔊'][sndLv]; };
+$('bSnd').onclick = () => { sndLv = (sndLv + 2) % 3; try { localStorage.setItem('td_tieng', sndLv); } catch (e) { } sndVol(); sndTxt(); snd('the'); flash('Âm thanh: ' + ['Tắt', 'Nhỏ', 'To'][sndLv]); };
+sndTxt();
 $('bView').onclick = () => { topView = !topView; applyDir(); $('bView').textContent = topView ? 'Nhìn chéo' : 'Nhìn từ trên'; fitView(); clampCam(); };
 $('bPlace').onclick = () => {
   S.ap = !S.ap; S.apT = 0; S.apWait = false; S.apSkip = {}; apUi();
@@ -2967,7 +3050,7 @@ $('mGo').onclick = () => {
 const MODE_TXT = [B3 && 'Không tường', LIMIT && '3 dòng tháp', MODE.boss && 'Đua boss'].filter(Boolean).join(', ');
 $('bMap').textContent = '🗺️ ' + MAP.name; $('bMap').title = MAP.name + (MODE_TXT ? ' · ' + MODE_TXT : '');
 newGame(); if (!loadGame()) flash(MAP.name + (MODE_TXT ? ' · ' + MODE_TXT : '')); resize(); $('load').remove(); requestAnimationFrame(loop);
-window.__td = { apBest, AP, pickCard, PERM, ASC,  MAP, MAPK, MODE, ENTRY, BASE, PATH, SLOT, ROCK, GATES, bfs, wallMask, rng, nextCell, get S() { return S; }, camera, pickCell, tapCell, startWave, canWall, idx, update, makeWave, cam, upgrade, scene, enemyModel, buildTowerMesh, select };
+window.__td = { SND, sndMake, get snd() { return { AC, sndOut, sndN, sndAt, sndLv }; }, apBest, AP, pickCard, PERM, ASC,  MAP, MAPK, MODE, ENTRY, BASE, PATH, SLOT, ROCK, GATES, bfs, wallMask, rng, nextCell, get S() { return S; }, camera, pickCell, tapCell, startWave, canWall, idx, update, makeWave, cam, upgrade, scene, enemyModel, buildTowerMesh, select };
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()));</script>
