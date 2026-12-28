@@ -1700,7 +1700,7 @@ const PW = { asc: 4, ascDmg: 1.6, starDmg: 0.1, starMax: 5, skT: 5, skCd: 60, sk
   vet: [[50, 0.05, 'Đồng', '#e0a060'], [200, 0.10, 'Bạc', '#dfe6ee'], [500, 0.15, 'Vàng', '#ffd34d']],
   gemP: 0.03, gemBurnT: 3, gemBurn: 0.3, gemSlow: 0.3, gemSlowT: 2, gemShred: 1.3, gemShredT: 2, gemChain: 2, gemChainDmg: 0.3,
   cardEvery: 10, permPer: 5, permLv: 5, permDmg: 0.03, resoN: 3, resoR: 2, resoDmg: 0.1,
-  wallUp: 20, spikeDps: 5, mudSlow: 0.25, stunBoss: 0.3, shred: 1.3, brittle: 1.3 };
+  wallUp: 20, spikeDps: 5, spikeSuck: 0.02, mudSlow: 0.25, stunBoss: 0.3, shred: 1.3, brittle: 1.3 };
 // 2 nhánh cấp 4 mỗi dòng tháp: [tên nhánh, hiệu ứng, tên kỹ năng, mô tả kỹ năng]
 const ASC = {
   cung: [['Cung xuyên giáp', 'Tên xuyên 3 quái, bỏ qua giáp', 'Mũi tên thần', '1 phát gấp 10 sát thương vào quái máu cao nhất'], ['Cung mưa tên', 'Mỗi lần bắn 3 mũi', 'Mưa tên', 'Vùng 2 ô, sát thương liên tục 5 giây']],
@@ -1824,6 +1824,7 @@ function autoSkill() {
   }
 }
 function onKill(e, by) {
+  spikeSuck(e);
   if (++S.ha >= KS.haNeed) { S.ha -= KS.haNeed; if (S.hs < KS.max) { S.hs++; flash('Nhận kỹ năng: ⏩ Tăng tốc đánh'); } }
   if (++S.kp >= KS.need) { S.kp -= KS.need; const ks = Object.keys(SKL).filter(k => S.sk[k] < KS.max); if (ks.length) { const k = ks[(Math.random() * ks.length) | 0]; S.sk[k]++; flash('Nhận thẻ kỹ năng: ' + SKL[k][0] + ' ' + SKL[k][1]); } }
   skUi();
@@ -1902,17 +1903,28 @@ function cloud(t, x, z, r, d, T, o = {}) {
   S.clouds.push({ x, z, r, d, t: T, g, col, by: t, shred: t && t.type === 'doc' && t.br === 0, plag: t && t.type === 'doc' && t.br === 1 });
 }
 // tường nâng cấp: gai gây sát thương, bùn làm chậm quái đi sát (8 ô xung quanh)
-const ADJG = new Uint8Array(N), ADJB = new Uint8Array(N);
+const ADJG = new Float32Array(N), ADJB = new Uint8Array(N);
+// tường gai hút máu quái chết sát nó (8 ô xung quanh): mỗi tường gai kề cộng thêm sát thương/giây
+const spikeLv = i => (S.wallP[i] || 0) >= 100 ? 2 : (S.wallP[i] || 0) >= 20 ? 1 : 0;
+function spikeSuck(e) {
+  if (e.type === 'doi' || e.type === 'ong') return;
+  const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !ADJG[idx(c, r)]) return;
+  let n = 0;
+  for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || c2 >= COLS || r2 >= ROWS) continue; const j = idx(c2, r2);
+    if (S.wallT[j] !== 1 || !S.walls[j]) continue; const l0 = spikeLv(j); S.wallP[j] = (S.wallP[j] || 0) + e.maxHp * PW.spikeSuck; n++;
+    burst(cx(c2), 0.7, cz(r2), 0xd02a2a, 3, 1.2, 0.4, 0.07, 2, 0x660000); if (spikeLv(j) !== l0) wallDeco(j); }
+  if (n) calcWallAdj();
+}
 function calcWallAdj() {
   ADJG.fill(0); ADJB.fill(0);
   for (let i = 0; i < N; i++) { const w = S.wallT[i]; if (!w || !S.walls[i]) continue; const c = ci(i), r = ri(i);
-    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || c2 >= COLS || r2 >= ROWS) continue; (w === 1 ? ADJG : ADJB)[idx(c2, r2)] = 1; } }
+    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || c2 >= COLS || r2 >= ROWS) continue; const j = idx(c2, r2); if (w === 1) ADJG[j] = Math.max(ADJG[j], PW.spikeDps + (S.wallP[i] || 0)); else ADJB[j] = 1; } }
 }
 const WALLDECO = { gai: null, bun: null };
 function wallDeco(i) {
   const g = S.walls[i]; if (!g) return; const old = g.getObjectByName('deco'); if (old) g.remove(old);
   const w = S.wallT[i]; if (!w) return; const d = new THREE.Group(); d.name = 'deco'; g.add(d);
-  if (w === 1) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, m = new THREE.Mesh(G.cone, M(0xb8bcc4)); m.scale.set(0.09, 0.26, 0.09); m.position.set(Math.sin(a) * 0.52, 0.3 + (k % 2) * 0.18, Math.cos(a) * 0.52); m.rotation.set(Math.cos(a) * 1.57, 0, -Math.sin(a) * 1.57); d.add(m); }
+  if (w === 1) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, m = new THREE.Mesh(G.cone, M([0xb8bcc4, 0x9a3030, 0xd02a2a][spikeLv(i)], [0, 0, 0x550000][spikeLv(i)])); m.scale.set(0.09, 0.26, 0.09); m.position.set(Math.sin(a) * 0.52, 0.3 + (k % 2) * 0.18, Math.cos(a) * 0.52); m.rotation.set(Math.cos(a) * 1.57, 0, -Math.sin(a) * 1.57); d.add(m); }
   else { const m = new THREE.Mesh(G.cyl, M(0x6b4a2b)); m.scale.set(1.45, 0.04, 1.45); m.position.y = 0.03; d.add(m); for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(G.sph, M(0x7a5634)); b.scale.set(0.16, 0.06, 0.16); b.position.set(Math.sin(k * 1.7) * 0.6, 0.05, Math.cos(k * 1.7) * 0.6); d.add(b); } }
 }
 // vòng sáng cấp 4 + sao
@@ -1947,7 +1959,7 @@ function powPanel(o) {
   const el = $('pPow'); if (!o) { el.innerHTML = ''; return; }
   if (o.wall !== undefined) {
     const w = S.wallT[o.wall];
-    el.innerHTML = B3 ? '' : w ? `<p>${w === 1 ? '🌵 Tường gai: ' + PW.spikeDps + ' sát thương/giây cho quái đi sát' : '🟫 Tường bùn: quái đi sát chậm ' + PW.mudSlow * 100 + '%'}</p>`
+    el.innerHTML = B3 ? '' : w ? `<p>${w === 1 ? '🌵 Tường gai: ' + Math.round(PW.spikeDps + (S.wallP[o.wall] || 0)) + ' sát thương/giây cho quái đi sát (hút máu quái chết cạnh tường để mạnh dần)' : '🟫 Tường bùn: quái đi sát chậm ' + PW.mudSlow * 100 + '%'}</p>`
       : `<div class="row"><button data-w="1"${S.money < PW.wallUp ? ' disabled' : ''}>🌵 Gai +${PW.wallUp}</button><button data-w="2"${S.money < PW.wallUp ? ' disabled' : ''}>🟫 Bùn +${PW.wallUp}</button></div>`;
     return;
   }
@@ -1975,7 +1987,7 @@ function newGame() {
   if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) { scene.remove(t.g); if (t.arw) scene.remove(t.arw); } }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0,
-    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, ha: 0, hs: 0, haT: 0, acd: {}, aim: null, autoT: 0, ap: false, apT: 0, apWait: false, apSkip: {}, autoMode: false, wallT: new Array(N).fill(0), rallyT: 0 };
+    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, ha: 0, hs: 0, haT: 0, acd: {}, aim: null, autoT: 0, ap: false, apT: 0, apWait: false, apSkip: {}, autoMode: false, wallT: new Array(N).fill(0), wallP: new Array(N).fill(0), rallyT: 0 };
   calcCards(); calcWallAdj(); if ($('cards')) $('cards').style.display = 'none';
   S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); apUi(); if ($('bAutoM')) autoUi(); $('over').style.display = 'none';
 }
@@ -1993,7 +2005,7 @@ function placeWall(i) {
   fx.push({ m: null, t: 0, life: 0.25, upd(k) { g.position.y = 2 * (1 - k * k); }, fin() { g.position.y = 0; burst(wx, 0.1, wz, 0xa08a70, 6, 1.5, 0.4, 0.1); } });
   S.walls[i] = g; S.money -= WC(); S.dist = bfs(wallMask()); drawPath();
 }
-function removeWall(i) { scene.remove(S.walls[i]); freeMerged(S.walls[i]); S.walls[i] = null; if (S.wallT[i]) { S.wallT[i] = 0; calcWallAdj(); } S.dist = bfs(wallMask()); drawPath(); }
+function removeWall(i) { scene.remove(S.walls[i]); freeMerged(S.walls[i]); S.walls[i] = null; if (S.wallT[i]) { S.wallT[i] = 0; S.wallP[i] = 0; calcWallAdj(); } S.dist = bfs(wallMask()); drawPath(); }
 function placeTower(i, type) {
   const t = { type, lv: 0, i, cd: 0, spent: TOWERS[type].cost, x: cx(i % COLS), z: cz((i / COLS) | 0), carOut: false, carN: 0, br: -1, star: 0, kills: 0, gem: null };
   S.money -= TOWERS[type].cost; buildTowerMesh(t); S.towers.push(t); S.towerAt[i] = t; relight(); return t;
@@ -2316,7 +2328,7 @@ function statusTick(e, dt) {
   if (e.markT > 0) { e.markT -= dt; if (Math.random() < dt * 6) burst(e.x, 0.9 * e.size + 0.4, e.z, 0xff3344, 1, 0.8, 0.4, 0.06, -1, 0xaa0011); }
   if (e.plagT > 0) e.plagT -= dt;
   if (e.poisT > 0) { e.poisT -= dt; hurt(e, e.poisD * dt, 'doc', e.poisBy, true); }
-  if (!(e.type === 'doi' || e.type === 'ong')) { const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) { const i = idx(c, r); if (ADJG[i]) hurt(e, PW.spikeDps * dt, 'gai', null, true); if (ADJB[i]) k *= 1 - PW.mudSlow; } }
+  if (!(e.type === 'doi' || e.type === 'ong')) { const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) { const i = idx(c, r); if (ADJG[i]) hurt(e, ADJG[i] * dt, 'gai', null, true); if (ADJB[i]) k *= 1 - PW.mudSlow; } }
   if (e.burnT > 0 && e.burnSp && Math.random() < dt) { const o = nearTo(e, 0.9, 1)[0]; if (o && !(o.burnT > 0)) burn(o, e.burnD, 3, e.burnBy, 1); }
   if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnD * dt, 'lua', e.burnBy, true); if (Math.random() < dt * 8) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xff8a1a, 1, 1, 0.35, 0.07, -2, 0xff5500); }
   for (const c of S.clouds || []) if ((e.x - c.x) ** 2 + (e.z - c.z) ** 2 <= c.r * c.r) { e.cloudAt = S.time; hurt(e, c.d * dt, 'doc', c.by, true); if (c.shred) e.shredT = Math.max(e.shredT || 0, 0.5); if (c.plag) { e.plagT = Math.max(e.plagT || 0, 1); e.plagD = c.d; e.plagBy = c.by; } }
@@ -2741,7 +2753,7 @@ function saveGame() {
   const d = { v: 1, cols: COLS, rows: ROWS, money: S.money, hp: S.hp, wave: S.wave, countdown: S.countdown,
     walls: S.walls.map((w, i) => w ? i : -1).filter(i => i >= 0),
     towers: S.towers.map(t => ({ type: t.type, lv: t.lv, i: t.i, spent: t.spent, br: t.br, star: t.star, kills: t.kills, gem: t.gem, auto: !!t.auto })),
-    gems: S.gems, cards: S.cards, offer: S.offer, ap: S.ap, apSkip: S.apSkip, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0),
+    gems: S.gems, cards: S.cards, offer: S.offer, ap: S.ap, apSkip: S.apSkip, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0), wallP: S.wallP.map(v => Math.round(v * 10) / 10),
     enemies: S.enemies.filter(e => !e.dead).map(e => ({ type: e.type, tier: e.tier, boss: e.boss, hp: e.hp, maxHp: e.maxHp, reward: e.reward, x: e.x, z: e.z, cur: e.cur, tc: e.tc })),
     pending: [...S.queue, ...S.streams.flatMap(st => st.q)] };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
@@ -2752,6 +2764,7 @@ function loadGame() {
   try {
     for (const i of d.walls) placeWall(i);
     for (const o of d.towers) { const t = placeTower(o.i, o.type); Object.assign(t, { lv: o.lv, spent: o.spent, br: o.br ?? -1, star: o.star || 0, kills: o.kills || 0, gem: o.gem || null, auto: !!o.auto }); buildTowerMesh(t); }
+    if (Array.isArray(d.wallP) && d.wallP.length === N) S.wallP = d.wallP;
     for (const x of d.wallT || []) { const i = x >> 2; if (S.walls[i]) { S.wallT[i] = x & 3; wallDeco(i); } } calcWallAdj();
     S.ap = !!d.ap; S.apSkip = d.apSkip || {}; apUi(); S.kp = d.kp || 0; S.ha = d.ha || 0; S.hs = d.hs || 0; S.haT = d.haT || 0; S.sk = Object.assign({ bom: 0, bang: 0, dau: 0 }, d.sk || {}); skUi(); S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
     for (const o of d.enemies) { spawn(o); const e = S.enemies[S.enemies.length - 1]; Object.assign(e, { hp: o.hp, maxHp: o.maxHp, x: o.x, z: o.z, cur: o.cur, tc: o.tc }); e.g.position.set(e.x, 0, e.z); }
