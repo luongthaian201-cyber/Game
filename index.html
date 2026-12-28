@@ -41,6 +41,7 @@ button:disabled{opacity:.45;cursor:default}
 #skb button b{position:absolute;right:3px;bottom:1px;font-size:12px}
 #skb button.on{outline:3px solid #ffd34d}#skb button:disabled{opacity:.4}
 @media (max-height:500px){#skb{top:46px;gap:4px}#skb button{width:46px;height:40px;font-size:19px}}
+#bAutoM.on{background:#2f7d3a;color:#fff}
 #panel{position:fixed;right:10px;top:64px;width:230px;background:var(--panel);border-radius:14px;padding:12px;display:none}
 #panel h3{margin:0 0 4px;font-size:17px}
 #panel .lv{color:var(--acc);font-size:13px;margin-bottom:6px}
@@ -102,6 +103,8 @@ button:disabled{opacity:.45;cursor:default}
   <button id="bQual" class="stat">Nét: Cao</button>
   <button id="bShake" class="stat">Rung: Bật</button>
   <button id="bSpeed" class="stat">x1</button>
+  <button id="bAutoM" class="stat">🔁 Tự nâng</button>
+  <button id="bAutoAll" class="stat" style="display:none">Tất cả</button>
   <button id="bPause" class="stat">Tạm dừng</button>
   <button id="bMap" class="stat">Bản đồ</button>
   <button id="bNew" class="stat">Chơi mới</button>
@@ -1881,9 +1884,9 @@ function newGame() {
   if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) { scene.remove(t.g); if (t.arw) scene.remove(t.arw); } }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0,
-    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, aim: null, autoT: 0, wallT: new Array(N).fill(0), rallyT: 0 };
+    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, aim: null, autoT: 0, autoMode: false, wallT: new Array(N).fill(0), rallyT: 0 };
   calcCards(); calcWallAdj(); if ($('cards')) $('cards').style.display = 'none';
-  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); $('over').style.display = 'none';
+  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); if ($('bAutoM')) autoUi(); $('over').style.display = 'none';
 }
 const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] || MASK0[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
 function canWall(i) {
@@ -2362,6 +2365,17 @@ function select(o) {
   ring.visible = true; ring.position.x = o.x; ring.position.z = o.z; ring.scale.setScalar(rng(o));
   powPanel(o);
 }
+function autoToggle(t, on) { t.auto = on; S.autoT = 0; floatText(t.x, 2, t.z, on ? '🔁 Tự nâng: Bật' : 'Tự nâng: Tắt', on ? '#7dff9a' : '#ffb0a0'); if (S.sel === t) select(t); }
+function autoUi() {
+  const tw = S.towers.filter(t => t.type !== 'den'), all = tw.length && tw.every(t => t.auto);
+  $('bAutoM').classList.toggle('on', !!S.autoMode); $('bAutoM').textContent = S.autoMode ? '🔁 Đang chọn' : '🔁 Tự nâng';
+  $('bAutoAll').style.display = S.autoMode ? '' : 'none'; $('bAutoAll').textContent = all ? 'Bỏ hết' : 'Tất cả'; fitTop();
+}
+// thanh trên xuống 2 dòng thì đẩy cột kỹ năng và bảng tháp xuống theo
+function fitTop() { const y = $('top').getBoundingClientRect().bottom + 6; $('skb').style.top = y + 'px'; $('panel').style.top = y + 'px'; }
+addEventListener('resize', () => setTimeout(fitTop, 50));
+$('bAutoM').onclick = () => { S.autoMode = !S.autoMode; if (S.autoMode) { select(null); flash('Chạm vào từng tháp để bật/tắt tự nâng cấp'); for (const t of S.towers) if (t.auto) floatText(t.x, 2, t.z, '🔁', '#7dff9a'); } autoUi(); };
+$('bAutoAll').onclick = () => { const tw = S.towers.filter(t => t.type !== 'den'), on = !tw.every(t => t.auto); for (const t of tw) autoToggle(t, on); autoUi(); };
 $('bAuto').onclick = () => { const o = S.sel; if (!o || !o.type) return; o.auto = !o.auto; S.autoT = 0; select(o); };
 $('bUp').onclick = () => { if (S.sel && S.sel.type) upgrade(S.sel); };
 $('pPow').addEventListener('click', ev => {
@@ -2401,6 +2415,7 @@ $('bAgain').onclick = () => newGame();
 function tapCell(i) {
   if (S.over) return;
   if (S.aim) return useAim(i);
+  if (S.autoMode && S.towerAt[i] && S.towerAt[i].type !== 'den') { autoToggle(S.towerAt[i], !S.towerAt[i].auto); autoUi(); return; }
   const t = S.towerAt[i];
   if (t) { setTool(null); select(t); return; }
   if (ROCK[i]) { select(null); return flash('Tảng đá: không xây, không bán được'); }
