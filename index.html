@@ -179,12 +179,18 @@ const ENEMIES = {
   trom:   { names: ['Kẻ trộm', 'Đạo chích', 'Vua trộm'], hp: 60, speed: 1.6, armor: 1, reward: 6 },            // tới căn cứ trộm vàng thay vì trừ máu
   xacuop: { names: ['Xác ướp', 'Xác ướp lớn', 'Pharaoh'], hp: 110, speed: 0.8, armor: 1, reward: 16 },          // chết lần đầu sống lại
   thodan: { names: ['Thổ dân trống', 'Thổ dân trống lớn', 'Tù trưởng'], hp: 90, speed: 0.9, armor: 1, reward: 10 }, // quái gần đi nhanh hơn
+  // 28/12: 4 dòng còn lại của đợt 2 (chỉ số theo bảng duyệt, cân bằng sau khi chơi thử)
+  ong:    { names: ['Ong', 'Ong bắp cày', 'Ong chúa'], hp: 30, speed: 1.6, armor: 1, reward: 3 },                // đàn 3 con, bay qua tường
+  khien:  { names: ['Lính khiên', 'Lính khiên sắt', 'Hiệp sĩ khiên vàng'], hp: 120, speed: 0.8, armor: 1, reward: 14 }, // chặn 3 phát đầu
+  tuyet:  { names: ['Người tuyết', 'Người tuyết to', 'Vua băng'], hp: 150, speed: 0.7, armor: 1, reward: 15 },   // miễn làm chậm, chết vỡ 2 con
+  quy:    { names: ['Quỷ lửa', 'Quỷ lửa lớn', 'Quỷ dung nham'], hp: 100, speed: 1.1, armor: 1, reward: 10 },     // miễn cháy + mây độc
   bom:    { names: ['Quái bom', 'Bom lớn', 'Bom gai'], hp: 80, speed: 1.0, armor: 1, reward: 8 },               // chết nổ làm tháp gần ngừng bắn
 };
 // đặc tính quái mới (thời gian tính bằng giây, khoảng cách bằng ô)
 const SK = { healEvery: 3, healPct: 0.1, healBoss: 0.02, antiHeal: 0.5, healR: 1.5, hatchN: 3, ghostCycle: 5.5, ghostHide: 1.5, rageHp: 0.5, rageMul: 2,
   shellCycle: 7, shellT: 2, shellDmg: 0.3, jumpEvery: 3, jumpT: 0.35, robotZap: 2, swarm: 4, snakeBoom: 0.5,
-  steal: [30, 90, 270], reviveHp: 0.5, reviveT: 2, drumR: 1.5, drumMul: 1.3, bombR: 1.5, bombStun: 2 };
+  steal: [30, 90, 270], reviveHp: 0.5, reviveT: 2, drumR: 1.5, drumMul: 1.3, bombR: 1.5, bombStun: 2,
+  beeSwarm: 3, shieldHits: 3, snowSplit: 2 };
 const TOWERS = {
   cung: { icon: '🏹', names: ['Cung thủ', 'Nỏ', 'Cung lớn'], cost: 50, dmg: [13, 23, 40], rate: [1.2, 1.4, 1.6], range: [3.5, 3.9, 4.6], splash: [0, 0, 0], chain: [1, 1, 1], kind: 'shot', color: 0x9c6b3c, pc: 0xe8d8b0 },
   phao: { icon: '💣', names: ['Pháo đại bác', 'Pháo phòng không', 'Tên lửa'], cost: 80, dmg: [24, 38, 64], rate: [0.5, 0.6, 0.7], range: [2.8, 3.2, 3.9], splash: [1.2, 1.4, 1.8], chain: [1, 1, 1], kind: 'shot', color: 0x4a5560, pc: 0x222222 },
@@ -991,6 +997,61 @@ function enemyModel(type, tier, boss) {
     if (tier >= 1) B('tor', 0x8a9098, 0.72 * s, 0.72 * s, 0.6, 0, 0.42 * s, 0, A.squash).rotation.x = Math.PI / 2;
     if (tier === 2) { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; B('cone', 0xe0e0e0, 0.08, 0.16, 0.08, Math.sin(a) * 0.36 * s, 0.45 * s, Math.cos(a) * 0.36 * s, A.squash).rotation.set(Math.cos(a) * 1.57, 0, -Math.sin(a) * 1.57); } }
     for (const x of [-0.14, 0.14]) B('sph', 0x1a1a1a, 0.16, 0.08, 0.22, x, 0.05, 0.08, A.squash);
+  } else if (type === 'ong') {
+    // Ong: bay, thân sọc vàng đen, ngòi, cánh trong; cấp 3 ong chúa đội vương miện
+    const col = [0xffcc33, 0xff9a1a, 0xffd700][tier];
+    A.fly = limb(0, 0.85, 0);
+    B('sph', col, 0.46, 0.42, 0.56, 0, 0, -0.05, A.fly);
+    for (const z of [-0.02, -0.18]) B('cyl', 0x2a2015, 0.44, 0.07, 0.44, 0, 0, z, A.fly).rotation.x = Math.PI / 2;
+    B('cone', 0x2a2015, 0.1, 0.2, 0.1, 0, 0, -0.38, A.fly).rotation.x = -Math.PI / 2;
+    B('sph', 0x2a2015, 0.34, 0.32, 0.3, 0, 0.04, 0.26, A.fly);
+    eye(-0.08, 0.08, 0.38, 0.75, A.fly); eye(0.08, 0.08, 0.38, 0.75, A.fly);
+    for (const x of [-0.07, 0.07]) { const an = B('cyl', 0x2a2015, 0.02, 0.22, 0.02, x, 0.26, 0.32, A.fly); an.rotation.x = 0.5; an.rotation.z = -x * 4; }
+    A.w1 = limb(-0.12, 0.2, 0, A.fly); A.w2 = limb(0.12, 0.2, 0, A.fly);
+    for (const [w, s] of [[A.w1, -1], [A.w2, 1]]) { const wg = B('sph', 0xeaf6ff, 0.4, 0.03, 0.22, s * 0.22, 0, 0, w); wg.material = wg.material.clone(); wg.material.transparent = true; wg.material.opacity = 0.7; }
+    if (tier === 2) { B('cyl', 0xffcc33, 0.2, 0.07, 0.2, 0, 0.24, 0.26, A.fly, 0x553300); for (let k = 0; k < 4; k++) B('cone', 0xffcc33, 0.04, 0.1, 0.04, Math.cos(k * 1.57) * 0.08, 0.31, 0.26 + Math.sin(k * 1.57) * 0.08, A.fly, 0x553300); }
+  } else if (type === 'khien') {
+    // Lính khiên: khiên to phía trước chặn vài phát đầu; gỗ > sắt > vàng
+    const sh = [0x9c6b3c, 0x8a9098, 0xd9a441][tier], cl = [0x4f6fb0, 0x6a3a3a, 0x2a2a4a][tier], sk = 0xf0c8a0;
+    const torso = limb(0, 0.55, 0);
+    B('box', cl, 0.4, 0.42, 0.28, 0, 0.2, 0, torso);
+    A.hd = B('sph', sk, 0.36, 0.34, 0.34, 0, 0.6, 0, torso); eye(-0.07, 0.62, 0.15, 0.7, torso); eye(0.07, 0.62, 0.15, 0.7, torso);
+    B('dish', tier ? 0x8a9098 : 0x7a5a3a, 0.4, 0.22, 0.4, 0, 0.68, 0, torso, tier === 2 ? 0x221100 : 0);
+    A.shield = limb(0, 0.25, 0.26, torso);
+    B('cyl', sh, 0.6, 0.06, 0.7, 0, 0, 0, A.shield, tier === 2 ? 0x332200 : 0).rotation.x = Math.PI / 2;
+    B('sph', tier === 2 ? 0xc0392b : 0x5a5f66, 0.14, 0.14, 0.08, 0, 0, 0.04, A.shield);
+    if (tier >= 1) B('tor', 0x5a5f66, 0.58, 0.68, 0.3, 0, 0, 0.01, A.shield);
+    B('cyl', 0x6b4423, 0.03, 1.1, 0.03, 0.26, 0.25, 0.05, torso); B('cone', 0xb0b8c0, 0.06, 0.16, 0.06, 0.26, 0.86, 0.05, torso);
+    A.l1 = limb(-0.1, 0.55, 0); A.l2 = limb(0.1, 0.55, 0);
+    for (const l of [A.l1, A.l2]) { B('box', 0x3a3a4a, 0.13, 0.48, 0.14, 0, -0.26, 0, l); B('box', 0x3a2a1a, 0.15, 0.08, 0.22, 0, -0.52, 0.04, l); }
+  } else if (type === 'tuyet') {
+    // Người tuyết: 3 khối cầu, mũi cà rốt, tay cành cây; cấp 2 đội mũ, cấp 3 vương miện băng (chết vỡ thành người tuyết nhỏ hơn)
+    const sn = [0xf4fbff, 0xe6f4ff, 0xcfe9ff][tier];
+    A.squash = limb(0, 0, 0);
+    B('sph', sn, 0.72, 0.62, 0.72, 0, 0.32, 0, A.squash); B('sph', sn, 0.52, 0.46, 0.52, 0, 0.78, 0, A.squash);
+    A.hd = limb(0, 1.12, 0, A.squash); B('sph', sn, 0.38, 0.36, 0.38, 0, 0, 0, A.hd);
+    eye(-0.07, 0.04, 0.16, 0.7, A.hd); eye(0.07, 0.04, 0.16, 0.7, A.hd);
+    B('cone', 0xff7a1a, 0.06, 0.2, 0.06, 0, -0.02, 0.26, A.hd).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 3; k++) B('sph', 0x2a2a2a, 0.06, 0.06, 0.04, 0, 0.9 - k * 0.13, 0.25, A.squash);
+    B('tor', tier === 2 ? 0x2a6aaa : 0xc0392b, 0.36, 0.36, 0.5, 0, 0.98, 0, A.squash).rotation.x = Math.PI / 2;
+    A.a1 = limb(-0.24, 0.85, 0, A.squash); A.a2 = limb(0.24, 0.85, 0, A.squash);
+    for (const [a, s] of [[A.a1, -1], [A.a2, 1]]) { const br = B('cyl', 0x6b4423, 0.03, 0.42, 0.03, s * 0.18, 0.08, 0, a); br.rotation.z = s * -1.1; }
+    if (tier === 1) { B('cyl', 0x1a1a1a, 0.26, 0.24, 0.26, 0, 0.26, 0, A.hd); B('cyl', 0x1a1a1a, 0.4, 0.03, 0.4, 0, 0.15, 0, A.hd); }
+    if (tier === 2) for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; B('cone', 0x7fe9ff, 0.07, 0.22, 0.07, Math.cos(a) * 0.12, 0.24, Math.sin(a) * 0.12, A.hd, 0x115566); }
+  } else if (type === 'quy') {
+    // Quỷ lửa: thân đỏ, sừng, ngọn lửa trên đầu phát sáng; cấp 3 quỷ dung nham vỏ đá nứt (miễn cháy, miễn mây độc)
+    const col = [0xe0442b, 0xc0301a, 0x3a2a2a][tier], fl = [0xffa01a, 0xff7a1a, 0xff5a1a][tier];
+    const torso = limb(0, 0.5, 0);
+    B('sph', col, 0.56, 0.6, 0.48, 0, 0.18, 0, torso, tier === 2 ? 0 : 0x220000);
+    A.hd = limb(0, 0.6, 0.02, torso); B('sph', col, 0.42, 0.38, 0.38, 0, 0, 0, A.hd);
+    eye(-0.08, 0.03, 0.17, 0.8, A.hd); eye(0.08, 0.03, 0.17, 0.8, A.hd);
+    for (const x of [-0.13, 0.13]) B('cone', 0x2a1a10, 0.07, 0.2, 0.07, x, 0.2, 0, A.hd).rotation.z = -x * 3;
+    A.top = limb(0, 0.2, -0.02, A.hd); for (const [x, h] of [[0, 0.4], [-0.09, 0.26], [0.09, 0.28]]) B('cone', fl, 0.14, h, 0.14, x, h / 2, 0, A.top, 0xcc4400);
+    if (tier === 2) for (const [x, y, r] of [[-0.12, 0.25, 0.5], [0.14, 0.1, -0.4], [0.02, 0.0, 0.1]]) B('box', 0xff6a00, 0.05, 0.22, 0.02, x, y, 0.24, torso, 0xff4400).rotation.z = r;
+    A.a1 = limb(-0.3, 0.32, 0, torso); A.a2 = limb(0.3, 0.32, 0, torso);
+    for (const a of [A.a1, A.a2]) { B('cyl', col, 0.1, 0.36, 0.1, 0, -0.16, 0.04, a); B('sph', fl, 0.12, 0.12, 0.12, 0, -0.34, 0.06, a, 0xcc4400); }
+    A.l1 = limb(-0.12, 0.42, 0); A.l2 = limb(0.12, 0.42, 0);
+    for (const l of [A.l1, A.l2]) { B('cyl', col, 0.13, 0.4, 0.13, 0, -0.2, 0, l); B('sph', 0x2a1a10, 0.16, 0.08, 0.22, 0, -0.42, 0.04, l); }
   } else {
     const col = [0xffa94d, 0x3f8fe0, 0xc23b32][tier], belly = [0xffe0b0, 0xc8e0a0, 0xd8b0a0][tier], s = [0.85, 1, 1.15][tier];
     const torso = limb(0, 0.68, 0); torso.rotation.x = tier === 2 ? -0.4 : -0.1;
@@ -1622,7 +1683,7 @@ function shake(a, t = 0.25) { if (!shakeOn) return; shakeA = Math.max(shakeA, a)
 const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false });
 function blob(parent, s, y = 0.02) { const m = new THREE.Mesh(G.plane, shMat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.scale.setScalar(s); parent.add(m); return m; }
-const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, nhen: 0x5a4a7a, slime: 0x6fd6ff, bo: 0x2f7a4a, xuong: 0xf2ead2, doi: 0x6a4a8a, phap: 0x7a3fd0, trung: 0xf0e6c8, ma: 0xeef6ff, heo: 0xa8754e, rua: 0x4f9a4a, ech: 0x6fd04a, robot: 0xb0bac4, chuot: 0xa0a0a8, ran: 0x6abf4a, trom: 0x5a5f66, xacuop: 0xe8dcc0, thodan: 0xc8885a, bom: 0x2a2a30 };
+const DEATH = { zombie: 0x6fc7a0, cay: 0x2f9440, da: 0xc9926a, khung: 0xd9534f, nhen: 0x5a4a7a, slime: 0x6fd6ff, bo: 0x2f7a4a, xuong: 0xf2ead2, doi: 0x6a4a8a, phap: 0x7a3fd0, trung: 0xf0e6c8, ma: 0xeef6ff, heo: 0xa8754e, rua: 0x4f9a4a, ech: 0x6fd04a, robot: 0xb0bac4, chuot: 0xa0a0a8, ran: 0x6abf4a, ong: 0xffcc33, khien: 0x8a9098, tuyet: 0xf4fbff, quy: 0xff7a1a, trom: 0x5a5f66, xacuop: 0xe8dcc0, thodan: 0xc8885a, bom: 0x2a2a30 };
 
 // ================= THĂNG HOA + CƯỜNG HÓA (duyệt 27/12) =================
 // asc: giá cấp 4 = hệ số x giá gốc; ascDmg: sát thương cấp 4 so với cấp 3; sao thứ n giá n x giá gốc, +starDmg mỗi sao
@@ -1930,7 +1991,7 @@ function sellTower(t) { S.money += Math.round(t.spent * CFG.sellRate); burst(t.x
 function relight() { calcReso(); const R = TOWERS.den.range[0] + 0.01; for (const t of S.towers) t.lit = S.towers.some(o => o.type === 'den' && Math.hypot(o.x - t.x, o.z - t.z) <= R); }
 const rng = t => (TOWERS[t.type].range[t.lv] + rngAdd(t)) * rngMul(t) * (DARK && !t.lit ? NIGHT : 1) * (SAND[t.i] ? TER.sandRange : 1);
 // quái đi trên cát chậm lại, trên băng trượt nhanh (dơi bay nên không bị ảnh hưởng)
-const terSpd = e => { if (e.type === 'doi') return 1; const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return 1; const i = idx(c, r); return SAND[i] ? TER.sandSpd : ICE[i] ? TER.iceSpd : 1; };
+const terSpd = e => { if ((e.type === 'doi' || e.type === 'ong')) return 1; const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return 1; const i = idx(c, r); return SAND[i] ? TER.sandSpd : ICE[i] ? TER.iceSpd : 1; };
 
 function drawPath() {
   // đường đất từ mọi cổng tới căn cứ (đổi khi xây tường)
@@ -1961,6 +2022,7 @@ function makeWave(w) {
   for (let k = 0; k < n1; k++) list.push({ type: pick(), tier: 0 });
   for (let k = 0; k < n2; k++) list.push({ type: pick(), tier: 1 });
   for (let k = 0; k < n3; k++) list.push({ type: pick(), tier: 2 });
+  for (const s of list.filter(s => s.type === 'ong')) for (let k = 1; k < SK.beeSwarm; k++) list.push({ type: 'ong', tier: s.tier });
   for (const s of list.filter(s => s.type === 'chuot')) for (let k = 1; k < SK.swarm; k++) list.push({ type: 'chuot', tier: s.tier });
   const mul = Math.pow(1 + CFG.hpPerWave, w - 1);  // tăng lũy kế mỗi lượt
   for (const s of list) { const E = ENEMIES[s.type]; s.hp = E.hp * CFG.tierHp[s.tier] * mul; s.reward = Math.round(E.reward * CFG.tierHp[s.tier]); }
@@ -1985,6 +2047,8 @@ function spawn(s, k = 0) {
 }
 function hurt(e, dmg, src, by, tick) {
   if (e.dead) return;
+  if (e.type === 'quy' && tick && (src === 'lua' || src === 'doc')) return;
+  if (e.type === 'khien' && !tick && (e.blk || 0) < SK.shieldHits) { e.blk = (e.blk || 0) + 1; e.hitT = 0.15; floatText(e.x, 1.4, e.z, e.blk >= SK.shieldHits ? 'Vỡ khiên!' : 'Chặn!', '#cfd8e0'); if (e.blk >= SK.shieldHits && e.A.shield) { e.A.shield.visible = false; burst(e.x, 0.6, e.z, 0x8a9098, 8, 2, 0.4, 0.06); } return; }
   by = by || HIT; let k = e.armor;
   if (e.type === 'robot' && src === 'dien') k = SK.robotZap;
   if (src === 'tia' || src === 'xg') k = 1;
@@ -2001,6 +2065,7 @@ function hurt(e, dmg, src, by, tick) {
     if (e.plagT > 0) cloud(e.plagBy, e.x, e.z, 0.9, e.plagD, 2);
     if (e.type === 'trung') hatch(e);
     if (e.type === 'bom') bombStun(e);
+    if (e.type === 'tuyet' && e.tier > 0 && !e.boss) snowSplit(e);
     const g = e.g, y0 = 0.5 * e.size + 0.2;
     burst(e.x, y0, e.z, DEATH[e.type], e.boss ? 30 : 10, e.boss ? 4 : 2.5, 0.6, 0.1 * e.size + 0.05);
     floatText(e.x, 1.3 * e.size + 0.5, e.z, '+' + e.reward);
@@ -2011,6 +2076,15 @@ function hurt(e, dmg, src, by, tick) {
 }
 function splash(x, z, r, dmg) { for (const e of S.enemies) if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r) hurt(e, dmg, 'no'); }
 // trứng vỡ: nở nhện tại chỗ (ổ trứng chúa nở nhện độc)
+function snowSplit(e) {
+  const tier = e.tier - 1, mul = Math.pow(1 + CFG.hpPerWave, Math.max(0, S.wave - 1)), E = ENEMIES.tuyet;
+  for (let k = 0; k < SK.snowSplit; k++) {
+    spawn({ type: 'tuyet', tier, hp: E.hp * CFG.tierHp[tier] * mul, reward: Math.round(E.reward * CFG.tierHp[tier]) });
+    const n = S.enemies[S.enemies.length - 1], a = k / SK.snowSplit * Math.PI * 2 + 0.8;
+    Object.assign(n, { x: e.x + Math.cos(a) * 0.25, z: e.z + Math.sin(a) * 0.25, cur: e.cur, tc: e.tc }); n.g.position.set(n.x, 0, n.z);
+  }
+  burst(e.x, 0.6, e.z, 0xf4fbff, 14, 2.5, 0.5, 0.08);
+}
 function hatch(e) {
   const tier = e.tier === 2 ? 1 : 0, mul = Math.pow(1 + CFG.hpPerWave, Math.max(0, S.wave - 1)), E = ENEMIES.nhen;
   for (let k = 0; k < SK.hatchN; k++) {
@@ -2045,7 +2119,7 @@ function skillTick(e, dt) {
     if (e.jump > 0) { e.jump -= dt; return 1 + 1 / (SK.jumpT * e.speed); } }
   return 1;
 }
-function progress(e) { if (e.type === 'doi') return Math.hypot(e.x - BASEPOS.x, e.z - BASEPOS.z); return e.cur < 0 ? 1e4 + Math.hypot(e.x - cx(ci(e.tc)), e.z - cz(ri(e.tc))) : S.dist[e.tc] + Math.hypot(e.x - cx(e.tc % COLS), e.z - cz((e.tc / COLS) | 0)); }
+function progress(e) { if ((e.type === 'doi' || e.type === 'ong')) return Math.hypot(e.x - BASEPOS.x, e.z - BASEPOS.z); return e.cur < 0 ? 1e4 + Math.hypot(e.x - cx(ci(e.tc)), e.z - cz(ri(e.tc))) : S.dist[e.tc] + Math.hypot(e.x - cx(e.tc % COLS), e.z - cz((e.tc / COLS) | 0)); }
 function targetFor(x, z, range) {
   let best = null, bp = 1e9;
   for (const e of S.enemies) { if (e.dead || e.hide || (e.x - x) ** 2 + (e.z - z) ** 2 > range * range) continue; const p = progress(e); if (p < bp) { bp = p; best = e; } }
@@ -2075,7 +2149,7 @@ function update(dt) {
   for (const e of S.enemies) {
     if (e.dead) continue;
     let step = e.speed * dt * skillTick(e, dt) * statusTick(e, dt) * drumMul(e) * terSpd(e); if (e.dead) continue;
-    if (e.type === 'doi') {
+    if ((e.type === 'doi' || e.type === 'ong')) {
       const dx = BASEPOS.x - e.x, dz = BASEPOS.z - e.z, d = Math.hypot(dx, dz);
       if (d > 1e-4) e.g.rotation.y = Math.atan2(dx, dz);
       if (d <= step) { e.dead = true; e.reached = true; } else { e.x += dx / d * step; e.z += dz / d * step; }
@@ -2152,13 +2226,15 @@ function buffTick() {
 // hiệu ứng trên quái: chậm, cháy; mây độc gây sát thương
 function statusTick(e, dt) {
   let k = 1;
+  if (e.type === 'tuyet') e.slowT = 0;
+  if (e.type === 'quy') e.burnT = 0;
   if (e.slowT > 0) { e.slowT -= dt; k = 1 - e.slowK; if (e.slowT <= 0) e.brit = 0; if (Math.random() < dt * 4) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xdff6ff, 1, 0.8, 0.4, 0.05, 2, 0x335566); } else e.slowK = 0;
   if (e.stunT > 0) { e.stunT -= dt; k = 0; }
   if (e.shredT > 0) e.shredT -= dt;
   if (e.markT > 0) { e.markT -= dt; if (Math.random() < dt * 6) burst(e.x, 0.9 * e.size + 0.4, e.z, 0xff3344, 1, 0.8, 0.4, 0.06, -1, 0xaa0011); }
   if (e.plagT > 0) e.plagT -= dt;
   if (e.poisT > 0) { e.poisT -= dt; hurt(e, e.poisD * dt, 'doc', e.poisBy, true); }
-  if (e.type !== 'doi') { const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) { const i = idx(c, r); if (ADJG[i]) hurt(e, PW.spikeDps * dt, 'gai', null, true); if (ADJB[i]) k *= 1 - PW.mudSlow; } }
+  if (!(e.type === 'doi' || e.type === 'ong')) { const c = Math.floor(e.x + COLS / 2), r = Math.floor(e.z + ROWS / 2); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) { const i = idx(c, r); if (ADJG[i]) hurt(e, PW.spikeDps * dt, 'gai', null, true); if (ADJB[i]) k *= 1 - PW.mudSlow; } }
   if (e.burnT > 0 && e.burnSp && Math.random() < dt) { const o = nearTo(e, 0.9, 1)[0]; if (o && !(o.burnT > 0)) burn(o, e.burnD, 3, e.burnBy, 1); }
   if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnD * dt, 'lua', e.burnBy, true); if (Math.random() < dt * 8) burst(e.x, 0.5 * e.size + 0.2, e.z, 0xff8a1a, 1, 1, 0.35, 0.07, -2, 0xff5500); }
   for (const c of S.clouds || []) if ((e.x - c.x) ** 2 + (e.z - c.z) ** 2 <= c.r * c.r) { e.cloudAt = S.time; hurt(e, c.d * dt, 'doc', c.by, true); if (c.shred) e.shredT = Math.max(e.shredT || 0, 0.5); if (c.plag) { e.plagT = Math.max(e.plagT || 0, 1); e.plagD = c.d; e.plagBy = c.by; } }
@@ -2306,6 +2382,10 @@ const EDESC = () => ({
   trom: 'Tới căn cứ trộm vàng thay vì trừ máu' + (SK.steal ? ` (${SK.steal.join(' / ')} vàng theo cấp).` : '.'),
   xacuop: SK.reviveHp ? `Chết lần đầu nằm ${SK.reviveT} giây rồi sống lại ${Math.round(SK.reviveHp * 100)}% máu.` : 'Chết lần đầu sống lại.',
   thodan: SK.drumR ? `Quái trong ${SK.drumR} ô đi nhanh hơn ${Math.round((SK.drumMul - 1) * 100)}%.` : 'Làm quái gần đi nhanh hơn.',
+  ong: `Ra theo đàn ${SK.beeSwarm} con, bay thẳng tới căn cứ, không bị tường chặn.`,
+  khien: `Khiên chặn trọn ${SK.shieldHits} phát bắn đầu; cháy và mây độc xuyên khiên.`,
+  tuyet: `Không bị làm chậm; chết vỡ ra ${SK.snowSplit} con nhỏ hơn 1 cấp (cấp 1 không vỡ).`,
+  quy: 'Không bị đốt cháy và không mất máu trong mây độc.',
   bom: SK.bombR ? `Chết nổ làm tháp trong ${SK.bombR} ô ngừng bắn ${SK.bombStun} giây.` : 'Chết nổ làm tháp gần ngừng bắn.',
 });
 let eSel = null, eInfoT = 0;
@@ -2334,7 +2414,7 @@ function enemyInfoTick(t, force) {
   const rows = [['Tốc độ', (Math.round(e.speed * 100) / 100) + ' ô/giây'], ['Nhận sát thương', Math.round(e.armor * 100) + '%'], ['Thưởng khi hạ', e.reward + ' vàng'], [e.type === 'trom' ? 'Tới căn cứ' : 'Trừ máu căn cứ', e.type === 'trom' ? 'trộm vàng' : String(e.dmg)]];
   $('eStats').innerHTML = rows.map(([a, b]) => `<tr><td style="padding:2px 0;opacity:.8">${a}</td><td style="text-align:right">${b}</td></tr>`).join('');
   $('eSkill').innerHTML = '<b>Đặc tính:</b> ' + (EDESC()[e.type] || '—');
-  const st = []; if (e.slowT > 0) st.push('đang bị làm chậm'); if (e.burnT > 0) st.push('đang cháy'); if (e.hide) st.push(e.type === 'xacuop' ? 'đang nằm chờ sống lại' : 'đang tàng hình'); if (e.shell) st.push('đang rụt mai'); if (e.rage) st.push('đang nổi điên'); if (e.revived) st.push('đã sống lại 1 lần');
+  const st = []; if (e.slowT > 0) st.push('đang bị làm chậm'); if (e.burnT > 0) st.push('đang cháy'); if (e.hide) st.push(e.type === 'xacuop' ? 'đang nằm chờ sống lại' : 'đang tàng hình'); if (e.type === 'khien') st.push((e.blk || 0) < SK.shieldHits ? `khiên còn ${SK.shieldHits - (e.blk || 0)} phát` : 'đã vỡ khiên'); if (e.shell) st.push('đang rụt mai'); if (e.rage) st.push('đang nổi điên'); if (e.revived) st.push('đã sống lại 1 lần');
   $('eState').textContent = st.length ? 'Trạng thái: ' + st.join(', ') + '.' : '';
 }
 function select(o) {
