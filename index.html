@@ -728,6 +728,38 @@ const pathLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.Li
 pathLine.visible = false; scene.add(pathLine);
 
 // ---------- mô hình quái ----------
+// ---- TỐI ƯU QUÁI ĐÔNG ----
+// khối cho quái: ít mặt hơn tháp (quái nhỏ trên màn hình, nhìn không khác)
+const GE = { sph: new THREE.SphereGeometry(0.5, SM ? 20 : 14, SM ? 14 : 10), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, SM ? 16 : 12), cone: new THREE.ConeGeometry(0.5, 1, SM ? 14 : 10),
+  cylT: new THREE.CylinderGeometry(0.36, 0.5, 1, SM ? 16 : 12), tor: new THREE.TorusGeometry(0.5, 0.07, 6, SM ? 20 : 16), dish: new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2) };
+// mỗi loại/cấp quái dựng mô hình 1 lần, quái sau nhân bản dùng chung hình khối (ra lượt đông không còn khựng)
+const EMC = {};
+function enemyClone(type, tier, boss) {
+  const key = type + '_' + tier + '_' + (boss ? 1 : 0);
+  let T = EMC[key];
+  if (!T) {
+    const sv = {}; for (const k in GE) { sv[k] = G[k]; G[k] = GE[k]; }
+    let m; try { m = enemyModel(type, tier, boss); } finally { for (const k in sv) G[k] = sv[k]; }
+    const { g, A } = m; inkMerge(A.body, A, 1.07);
+    const path = o => { const r = []; while (o && o !== g) { r.unshift(o.parent.children.indexOf(o)); o = o.parent; } return r; };
+    const P = {}; for (const k in A) { const v = A[k]; P[k] = v && v.isObject3D ? { one: path(v) } : Array.isArray(v) && v.length && v.every(x => x && x.isObject3D) ? { many: v.map(path) } : null; }
+    T = EMC[key] = { g, A, P };
+  }
+  const g = T.g.clone(true), get = r => r.reduce((o, i) => o.children[i], g), A = {};
+  for (const k in T.A) { const q = T.P[k]; A[k] = !q ? T.A[k] : q.one ? get(q.one) : q.many.map(get); }
+  g.traverse(o => { o.userData.merged = false; o.castShadow = o.castShadow && enShadow; if (o.material === LINE) o.visible = enLine; }); // hình dùng chung: không giải phóng khi quái chết
+  A.fg.material = A.fg.material.clone();
+  return { g, A };
+}
+// quá 30 quái trên sân thì tắt đổ bóng thật của quái (giảm một nửa số lần vẽ quái), ít lại thì bật lại
+// quá 60 quái thì tạm ẩn viền nét của quái (thêm một nửa số lần vẽ nữa), ít lại thì hiện lại
+let enShadow = true, enLine = true, enShT = 0;
+function enShadowTick(dt) {
+  if ((enShT -= dt) > 0) return; enShT = 0.5;
+  let n = 0; for (const e of S.enemies) if (!e.dead) n++;
+  const want = enShadow ? n <= 34 : n <= 26, line = enLine ? n <= 60 : n <= 50; if (want === enShadow && line === enLine) return; enShadow = want; enLine = line;
+  for (const e of S.enemies) e.A.body.traverse(o => { if (!o.isMesh) return; if (o.material === LINE) o.visible = line; else if (!o.material.transparent) o.castShadow = want; });
+}
 function enemyModel(type, tier, boss) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const A = {}, B = (geo, c, sx, sy, sz, x, y, z, par, e) => part(geo, c, sx, sy, sz, x, y, z, par || body, e);
@@ -1123,6 +1155,7 @@ function enemyModel(type, tier, boss) {
   A.hb = hb; A.fg = fg; A.body = body;
   return { g, A };
 }
+const QTMP = new THREE.Quaternion();
 function animEnemy(e, t, dt) {
   const A = e.A, sp = e.speed, s = Math.sin(t * 7 * sp + e.ph), c = Math.cos(t * 7 * sp + e.ph);
   if (A.l1) { A.l1.rotation.x = s * 0.6; A.l2.rotation.x = -s * 0.6; }
@@ -1144,10 +1177,11 @@ function animEnemy(e, t, dt) {
   const k = e.size * back(e.born);
   A.body.scale.set(k * (1 + 0.25 * h), k * (1 - 0.2 * h), k * (1 + 0.25 * h));
   A.body.position.y = Math.abs(s) * 0.06 * e.size + (e.jump > 0 ? Math.sin((1 - e.jump / SK.jumpT) * Math.PI) * 0.5 * e.size : 0);
-  const f = Math.max(0, e.hp / e.maxHp); A.fg.scale.x = 0.9 * f; A.fg.position.x = -0.45 * (1 - f);
+  const f = Math.max(0, e.hp / e.maxHp); if (!e.dead) A.hb.visible = f < 0.999 || e === eSel; if (!A.hb.visible) return;
+  A.fg.scale.x = 0.9 * f; A.fg.position.x = -0.45 * (1 - f);
   A.fg.material.color.setHex(f > 0.5 ? 0x66ff66 : f > 0.25 ? 0xffcc33 : 0xff4433);
   A.hb.quaternion.copy(camera.quaternion);
-  A.hb.quaternion.premultiply(e.g.quaternion.clone().invert());
+  A.hb.quaternion.premultiply(QTMP.copy(e.g.quaternion).invert());
 }
 
 // ---------- mô hình tháp ----------
@@ -1761,27 +1795,50 @@ function bolt(pts, color = 0x7fe9ff) {
 }
 // mảnh vỡ / tia lửa
 function burst(x, y, z, color, n = 8, spd = 2.5, life = 0.5, size = 0.12, grav = 9, emissive = 0) {
-  for (let k = 0; k < n && fx.length < FXMAX; k++) {
-    const m = new THREE.Mesh(G.box, M(color, emissive)); m.position.set(x, y, z); m.rotation.set(rnd(0, 3), rnd(0, 3), 0); scene.add(m);
-    const vx = rnd(-1, 1) * spd, vy = rnd(0.4, 1.4) * spd, vz = rnd(-1, 1) * spd, s0 = size * rnd(0.6, 1.3);
-    m.scale.setScalar(s0);
-    fx.push({ m, t: 0, life: life * rnd(0.7, 1.2), keep: true, upd(k, dt) { m.position.x += vx * dt; m.position.z += vz * dt; m.position.y = Math.max(0.03, m.position.y + (vy - grav * this.t) * dt); m.rotation.x += dt * 9; m.scale.setScalar(s0 * (1 - k)); } });
+  const glow = !!emissive, pool = glow ? PGlow : PLit;
+  for (let k = 0; k < n && pool.list.length < PMAX; k++) {
+    const c = new THREE.Color(color); if (glow) { const e = new THREE.Color(emissive); c.r = Math.min(1, c.r + e.r); c.g = Math.min(1, c.g + e.g); c.b = Math.min(1, c.b + e.b); }
+    pool.list.push({ x, y, z, vx: rnd(-1, 1) * spd, vy: rnd(0.4, 1.4) * spd, vz: rnd(-1, 1) * spd, rx: rnd(0, 3), ry: rnd(0, 3), s0: size * rnd(0.6, 1.3), t: 0, life: life * rnd(0.7, 1.2), grav, c });
   }
 }
+const PMAX = 600, PO = new THREE.Object3D();
+const mkPool = mat => { const m = new THREE.InstancedMesh(G.box, mat, PMAX); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.list = []; scene.add(m); return m; };
+const PSm = (() => { const m = new THREE.InstancedMesh(G.ico, mkMat({ color: 0xffffff }), PMAX); m.count = 0; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.list = []; scene.add(m); return m; })();
+const PLit = mkPool(mkMat({ color: 0xffffff })), PGlow = mkPool(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+function partTick(dt) {
+  for (const P of [PLit, PGlow]) {
+    let n = 0; const L = P.list;
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i]; q.t += dt; if (q.t >= q.life) continue;
+      q.x += q.vx * dt; q.z += q.vz * dt; q.y = Math.max(0.03, q.y + (q.vy - q.grav * q.t) * dt); q.rx += dt * 9;
+      PO.position.set(q.x, q.y, q.z); PO.rotation.set(q.rx, q.ry, 0); PO.scale.setScalar(Math.max(0.001, q.s0 * (1 - q.t / q.life))); PO.updateMatrix();
+      P.setMatrixAt(n, PO.matrix); P.setColorAt(n, q.c); L[n++] = q;
+    }
+    L.length = n; P.count = n; if (n) { P.instanceMatrix.needsUpdate = true; P.instanceColor.needsUpdate = true; }
+  }
+  let n = 0; const L = PSm.list; // khói
+  for (let i = 0; i < L.length; i++) {
+    const q = L[i]; q.t += dt; if (q.t >= 0.6) continue; q.y += dt * 0.6;
+    PO.position.set(q.x, q.y, q.z); PO.rotation.set(0, 0, 0); PO.scale.setScalar(Math.max(0.001, q.s * Math.sin(Math.PI * Math.min(1, q.t / 0.6 * 1.3 + 0.1)))); PO.updateMatrix();
+    PSm.setMatrixAt(n, PO.matrix); PSm.setColorAt(n, q.c); L[n++] = q;
+  }
+  L.length = n; PSm.count = n; if (n) { PSm.instanceMatrix.needsUpdate = true; PSm.instanceColor.needsUpdate = true; }
+}
 function smoke(x, y, z, color = 0x8a8078, s = 0.3) {
-  if (fx.length >= FXMAX) return;
-  const m = new THREE.Mesh(G.ico, M(color)); m.position.set(x, y, z); scene.add(m);
-  fx.push({ m, t: 0, life: 0.6, keep: true, upd(k, dt) { m.position.y += dt * 0.6; m.scale.setScalar(s * Math.sin(Math.PI * Math.min(1, k * 1.3 + 0.1))); } });
+  if (PSm.list.length < PMAX) PSm.list.push({ x, y, z, s, t: 0, c: new THREE.Color(color) });
 }
 const ringGeo = new THREE.RingGeometry(0.8, 1, 36);
+let nWave = 0;
 function wave(x, z, r, color) {
+  if (nWave >= 40) return; nWave++;
   const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); scene.add(m);
-  fx.push({ m, t: 0, life: 0.45, keep: true, upd(k) { m.scale.setScalar(0.2 + r * 1.2 * Math.sqrt(k)); m.material.opacity = 0.8 * (1 - k); } });
+  fx.push({ m, t: 0, life: 0.45, keep: true, upd(k) { m.scale.setScalar(0.2 + r * 1.2 * Math.sqrt(k)); m.material.opacity = 0.8 * (1 - k); }, fin() { nWave--; m.material.dispose(); } });
 }
 function flashAt(x, y, z, color = 0xffe066, s = 0.35) {
+  if (fx.length >= FXMAX) return;
   const m = new THREE.Mesh(G.sph, new THREE.MeshBasicMaterial({ color, transparent: true })); m.position.set(x, y, z); scene.add(m);
-  fx.push({ m, t: 0, life: 0.08, keep: true, upd(k) { m.scale.setScalar(s * (1 + k)); m.material.opacity = 1 - k; } });
+  fx.push({ m, t: 0, life: 0.08, keep: true, upd(k) { m.scale.setScalar(s * (1 + k)); m.material.opacity = 1 - k; }, fin() { m.material.dispose(); } });
 }
 const txCache = {};
 function floatText(x, y, z, txt, color = '#ffd34d') {
@@ -2200,13 +2257,13 @@ function startWave() {
   ui();
 }
 function spawn(s, k = 0) {
-  const E = ENEMIES[s.type], { g, A } = enemyModel(s.type, s.tier, s.boss);
+  const E = ENEMIES[s.type], { g, A } = enemyClone(s.type, s.tier, s.boss);
   const sc = s.boss ? 1.6 : CFG.tierScale[s.tier]; A.body.scale.setScalar(sc); A.hb.position.y *= sc / 0.72; A.hb.position.y = Math.max(A.hb.position.y, 1.1);
   const en = ENTRY[k % ENTRY.length], [ox, oz] = outDir(en), m = Math.floor(k / ENTRY.length), back = 2 + Math.floor(m / 2) * 0.7, lane = m % 2 ? 0.25 : -0.25;  // chia đều các cổng, xếp 2 hàng sau cổng
   const e = { type: s.type, tier: s.tier, boss: !!s.boss, hp: s.hp, maxHp: s.hp, reward: s.reward, armor: E.armor, speed: E.speed * (s.boss ? 0.6 : 1),
     dmg: s.boss ? CFG.bossBaseDmg : CFG.tierBaseDmg[s.tier], x: cx(ci(en)) + ox * back - oz * lane, z: cz(ri(en)) + oz * back + ox * lane, cur: -1, tc: en, g, A, ph: rnd(0, 6), size: sc, born: 0, hitT: 0 };
   blob(g, sc * 1.4);
-  g.position.set(e.x, 0, e.z); inkMerge(A.body, A, 1.07); scene.add(g); S.enemies.push(e);
+  g.position.set(e.x, 0, e.z); scene.add(g); S.enemies.push(e);
 }
 function hurt(e, dmg, src, by, tick) {
   if (e.dead) return;
@@ -2378,6 +2435,7 @@ function preTick(dt) {
 function apUi() { $('bPlace').textContent = 'Tự xếp: ' + (S.ap ? 'Bật' : 'Tắt'); }
 function update(dt) {
   S.time += dt;
+  enShadowTick(dt);
   if (S.pre.length) preTick(dt);
   if (S.ap) apTick(dt);
   // tự nâng cấp: tháp bật tự nâng sẽ nâng khi đủ vàng (rẻ nhất trước); tới cấp 4 dừng để người chơi chọn nhánh
@@ -2933,6 +2991,7 @@ function loop(now, bg) {
       if (tw.arw) { tw.arw.visible = ok; if (ok) { tw.arw.position.set(tw.x, 0.62 + (pedH(tw.type, tw.lv) + 1.1) * TS + Math.abs(Math.sin(t * 4 + tw.i)) * 0.12, tw.z); tw.arw.quaternion.copy(camera.quaternion); } } }
     if (A.car && A.car.visible) A.car.position.y = A.car.userData.y0 + Math.abs(Math.sin(t * 3 + tw.i)) * 0.02;
   }
+  partTick(dt);
   for (const f of fx) { f.t += dt; f.upd(Math.min(1, f.t / f.life), dt); if (f.t >= f.life) { if (f.fin) f.fin(); if (f.m) { scene.remove(f.m); if (!f.keep && f.m.geometry) f.m.geometry.dispose(); } f.done = true; } }
   for (let i = fx.length - 1; i >= 0; i--) if (fx[i].done) fx.splice(i, 1);
   flag.rotation.y = Math.sin(t * 3) * 0.3;
