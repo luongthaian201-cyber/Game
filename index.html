@@ -29,6 +29,7 @@ button:disabled{opacity:.45;cursor:default}
 .stat b{color:var(--acc);font-weight:800}
 #title{font-weight:800;font-size:17px;margin-right:auto;text-shadow:0 2px 6px #000}
 #msg{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#fps{display:none;position:fixed;left:10px;bottom:92px;max-width:70vw;background:var(--panel);border-radius:8px;padding:4px 10px;font-size:13px;pointer-events:none}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px max(10px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));overflow-x:auto;background:linear-gradient(transparent,rgba(0,0,0,.55))}
 .tool{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;padding:4px 8px;background:var(--panel);border:2px solid transparent;flex:none}
 .tool i{font-style:normal;font-size:22px;line-height:1}
@@ -120,6 +121,7 @@ button:disabled{opacity:.45;cursor:default}
   <button id="bSet" class="stat">Cài đặt</button>
 </div>
 <div id="msg"></div>
+<div id="fps"></div>
 <div id="bar"></div>
 <div id="skb"></div>
 <div id="panel">
@@ -345,16 +347,23 @@ function bfs(walls) {
 }
 
 // ================= 3D =================
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 // chất lượng: Cao = vẽ 2-2,5x + bóng 4096; Thấp = vẽ 1x + bóng 1024 (đỡ giật máy yếu). Nhớ lựa chọn nếu trình duyệt cho phép.
 // điện thoại/máy bảng (màn cảm ứng) mặc định chất lượng Thấp cho mượt
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-// máy tính: 3 mức Thấp/Cao/Tối đa, mặc định Tối đa; điện thoại: Thấp/Cao, mặc định Thấp (tránh sập do bộ nhớ)
-const QKEY = TOUCH ? 'td_q3' : 'td_q4'; let quality = TOUCH ? 'thap' : 'max'; try { quality = localStorage.getItem(QKEY) || quality; } catch (e) { }
+// tên card đồ họa đang vẽ; card tích hợp hoặc máy từng vẽ không kịp (td_yeu) thì Tự động dùng khối đơn giản
+const GPU = (() => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch (e) { return ''; } })();
+const WEAK = (() => { try { if (localStorage.getItem('td_yeu')) return true; } catch (e) { } return /intel|swiftshader|basic render|llvmpipe|radeon\(tm\) graphics|vega \d+ graphics/i.test(GPU) && !/\barc\b/i.test(GPU); })();
+// máy tính: Tự động/Thấp/Cao/Tối đa, mặc định Tự động (1:1 điểm ảnh thật, tự hạ khi vẽ không kịp); điện thoại: Thấp/Cao, mặc định Thấp (tránh sập do bộ nhớ)
+const QKEY = TOUCH ? 'td_q3' : 'td_q5'; let quality = TOUCH ? 'thap' : 'tu'; try { quality = localStorage.getItem(QKEY) || quality; } catch (e) { }
 if (TOUCH && quality === 'max') quality = 'cao';
-const QNAME = { thap: 'Thấp', cao: 'Cao', max: 'Tối đa' };
+const LOWQ = quality === 'thap' || (quality === 'tu' && WEAK); // dựng khối đơn giản
+const QNAME = { tu: 'Tự động', thap: 'Thấp', cao: 'Cao', max: 'Tối đa' };
 // Nét Cao: vẽ gấp đúng 2 lần điểm ảnh thật (Windows 100-150% thì x2) rồi thu đều, không bị nhòe do thu lẻ; Nét Thấp: đúng 1:1 điểm ảnh thật
-const prFor = q => { const d = devicePixelRatio || 1; if (TOUCH) return q === 'cao' ? Math.min(d, 2) : Math.min(d, 1.5); return q === 'max' ? Math.min(d * 2.5, 4) : q === 'cao' ? Math.min(d <= 1.5 ? d * 2 : d, 3) : Math.min(d, 2); };
+// Tự động: 1:1 điểm ảnh thật nhưng không quá 2560x1440, nhân thêm tỉ lệ đang tự chỉnh
+const ARES = [1, 0.85, 0.72, 0.6]; let autoI = 0;
+const autoPr = () => { const d = devicePixelRatio || 1; return Math.min(d, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight))) * ARES[autoI]; };
+const prFor = q => { const d = devicePixelRatio || 1; if (q === 'tu') return autoPr(); if (TOUCH) return q === 'cao' ? Math.min(d, 2) : Math.min(d, 1.5); return q === 'max' ? Math.min(d * 2.5, 4) : q === 'cao' ? Math.min(d <= 1.5 ? d * 2 : d, 3) : Math.min(d, 2); };
 const shadowFor = q => TOUCH ? (q === 'cao' ? 2048 : 1024) : q === 'max' ? (renderer.capabilities.maxTextureSize >= 16384 ? 8192 : 4096) : q === 'cao' ? 4096 : 2048;
 renderer.setPixelRatio(prFor(quality));
 renderer.shadowMap.enabled = false; // 30/12: bỏ đổ bóng thật (vẽ cả cảnh thêm 1 lần), dùng bóng tròn dưới chân
@@ -402,7 +411,7 @@ Object.assign(sun.shadow.camera, { left: -COLS / 2 - 4, right: COLS / 2 + 4, top
 if (DARK) { scene.background.setHex(0x141d36); scene.fog.color.setHex(0x141d36); hemi.color.setHex(0x8fa6e0); hemi.groundColor.setHex(0x1a2433); hemi.intensity = 0.6; sun.color.setHex(0xaec4ff); sun.intensity = 0.75; }
 
 // Nét Cao: khối bo tròn góc, trụ/nón nhiều cạnh hơn cho mượt; Nét Thấp giữ khối đơn giản cho nhẹ máy
-const SM = quality !== 'thap' && !(window.matchMedia && matchMedia('(pointer: coarse)').matches); // điện thoại giữ khối đơn giản cho đỡ nóng máy
+const SM = !LOWQ && !(window.matchMedia && matchMedia('(pointer: coarse)').matches); // điện thoại giữ khối đơn giản cho đỡ nóng máy
 function roundBox(r) {
   const g = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), P = g.attributes.position, Nn = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
   const remap = x => Math.abs(Math.abs(x) - 0.25) < 1e-6 ? Math.sign(x) * (0.5 - r * 0.5) : x;
@@ -418,7 +427,7 @@ const G = { box: SM ? roundBox(0.16) : new THREE.BoxGeometry(1, 1, 1), cyl: new 
 const MC = {};
 const TOON = (() => { const d = new Uint8Array([125, 180, 225, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 // kiểu hoạt hình sáng: tô bóng mềm, có ánh bóng nhẹ (Nét Cao/Tối đa); Nét Thấp dùng tô bóng mềm không ánh bóng cho nhẹ máy
-const SOFT = quality !== 'thap', isStd = m => m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial;
+const SOFT = !LOWQ, isStd = m => m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial;
 const mkMat = o => SOFT ? new THREE.MeshPhongMaterial({ ...o, specular: 0x2a2a2a, shininess: 22 }) : new THREE.MeshLambertMaterial(o);
 const M = (c, e = 0) => MC[c + '_' + e] || (MC[c + '_' + e] = mkMat({ color: c, emissive: e }));
 // viền nét đen kiểu hoạt hình + đổ bóng
@@ -437,17 +446,23 @@ function ink(root, k = 1.06, shadow = true) {
 // TỐI ƯU: gộp các khối tĩnh cùng nhóm thành 1 lưới (màu theo đỉnh) + 1 lưới viền, giảm số lần vẽ ~10 lần.
 // Khối có hoạt ảnh (nằm trong A), phát sáng, trong suốt hoặc có con thì giữ nguyên.
 const VMAT = mkMat({ color: 0xffffff, vertexColors: true });
-function inkMerge(root, A, k = 1.06) {
+// như VMAT nhưng mỗi đỉnh có màu phát sáng riêng: gộp được cả khối phát sáng đứng yên của tháp và quái
+const VMATE = mkMat({ color: 0xffffff, vertexColors: true });
+VMATE.onBeforeCompile = sh => {
+  sh.vertexShader = 'attribute vec3 emi;\nvarying vec3 vEmi;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmi = emi;');
+  sh.fragmentShader = 'varying vec3 vEmi;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmi;');
+};
+function inkMerge(root, A, k = 1.06, glow = false) {
   const dyn = new Set(); for (const v of Object.values(A || {})) { if (v && v.isObject3D) dyn.add(v); else if (Array.isArray(v)) for (const x of v) if (x && x.isObject3D) dyn.add(x); }
   const conts = []; root.traverse(o => { if (!o.isMesh) conts.push(o); });
   const hm = new THREE.Matrix4(), hs = new THREE.Vector3(), col = new THREE.Color();
   for (const C of conts) {
-    const ok = C.children.filter(o => o.isMesh && !dyn.has(o) && !o.children.length && o.material !== LINE && isStd(o.material) && !o.material.map && !o.material.transparent && o.material.emissive.getHex() === 0 && o.visible);
+    const ok = C.children.filter(o => o.isMesh && !dyn.has(o) && !o.children.length && o.material !== LINE && isStd(o.material) && !o.material.map && !o.material.transparent && (glow || o.material.emissive.getHex() === 0) && o.visible);
     if (ok.length < 2) continue;
     // gộp bằng mảng số cố định (không nhân bản hình, không push) để đỡ tốn bộ nhớ trên điện thoại
     const szOf = o => Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z)), cnt = o => o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
     let nv = 0, nh = 0; for (const o of ok) { const c = cnt(o); nv += c; if (szOf(o) >= 0.03) nh += c; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Cl = new Float32Array(nv * 3), HP = new Float32Array(nh * 3), nm = new THREE.Matrix3(), tv = new THREE.Vector3();
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Cl = new Float32Array(nv * 3), Em = glow ? new Float32Array(nv * 3) : null, HP = new Float32Array(nh * 3), nm = new THREE.Matrix3(), tv = new THREE.Vector3();
     let pv = 0, ph = 0;
     for (const o of ok) {
       o.updateMatrix(); nm.getNormalMatrix(o.matrix); col.copy(o.material.color);
@@ -457,13 +472,13 @@ function inkMerge(root, A, k = 1.06) {
         const j = ix ? ix.getX(q) : q, b3 = pv * 3;
         tv.fromBufferAttribute(pa, j).applyMatrix4(o.matrix); P[b3] = tv.x; P[b3 + 1] = tv.y; P[b3 + 2] = tv.z;
         tv.fromBufferAttribute(na, j).applyNormalMatrix(nm); N[b3] = tv.x; N[b3 + 1] = tv.y; N[b3 + 2] = tv.z;
-        Cl[b3] = col.r; Cl[b3 + 1] = col.g; Cl[b3 + 2] = col.b; pv++;
+        Cl[b3] = col.r; Cl[b3 + 1] = col.g; Cl[b3 + 2] = col.b; if (Em) { const e = o.material.emissive; Em[b3] = e.r; Em[b3 + 1] = e.g; Em[b3 + 2] = e.b; } pv++;
         if (sz >= 0.03) { tv.fromBufferAttribute(pa, j).applyMatrix4(hm); HP[ph * 3] = tv.x; HP[ph * 3 + 1] = tv.y; HP[ph * 3 + 2] = tv.z; ph++; }
       }
       C.remove(o);
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cl, 3));
-    const mm = new THREE.Mesh(geo, VMAT); mm.castShadow = true; mm.userData.merged = true; C.add(mm);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cl, 3)); if (Em) geo.setAttribute('emi', new THREE.BufferAttribute(Em, 3));
+    const mm = new THREE.Mesh(geo, Em ? VMATE : VMAT); mm.castShadow = true; mm.userData.merged = true; C.add(mm);
     if (HP.length) { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(HP, 3)); const hl = new THREE.Mesh(hg, LINE); hl.userData.merged = true; C.add(hl); }
   }
   return ink(root, k);
@@ -740,7 +755,7 @@ function enemyClone(type, tier, boss) {
   if (!T) {
     const sv = {}; for (const k in GE) { sv[k] = G[k]; G[k] = GE[k]; }
     let m; try { m = enemyModel(type, tier, boss); } finally { for (const k in sv) G[k] = sv[k]; }
-    const { g, A } = m; inkMerge(A.body, A, 1.07);
+    const { g, A } = m; inkMerge(A.body, A, 1.07, true);
     const path = o => { const r = []; while (o && o !== g) { r.unshift(o.parent.children.indexOf(o)); o = o.parent; } return r; };
     const P = {}; for (const k in A) { const v = A[k]; P[k] = v && v.isObject3D ? { one: path(v) } : Array.isArray(v) && v.length && v.every(x => x && x.isObject3D) ? { many: v.map(path) } : null; }
     T = EMC[key] = { g, A, P };
@@ -2187,7 +2202,7 @@ function placeTower(i, type) {
 }
 function buildTowerMesh(t) {
   if (t.g) { scene.remove(t.g); freeMerged(t.g); }
-  const { g, A } = towerModel(t.type, t.lv); g.position.set(t.x, 0.62, t.z); g.userData.cell = t.i; t.g = inkMerge(g, A); t.A = A; scene.add(g); t.pop = 0; g.scale.setScalar(0.01);
+  const { g, A } = towerModel(t.type, t.lv); g.position.set(t.x, 0.62, t.z); g.userData.cell = t.i; t.g = inkMerge(g, A, 1.06, true); t.A = A; scene.add(g); t.pop = 0; g.scale.setScalar(0.01);
   if (t.A.car) t.A.car.visible = !t.carOut;
   powDeco(t);
 }
@@ -2813,13 +2828,14 @@ $('bSell').onclick = () => {
 $('bWave').onclick = () => startWave();
 $('bSpeed').onclick = () => { S.speed = S.speed === 3 ? 1 : S.speed + 1; ui(); };
 function setQuality(q) {
+  autoI = 0; AF.lock = AF.n = AF.t = 0; AF.was = 0;
   quality = q; try { localStorage.setItem(QKEY, q); } catch (e) { }
   renderer.setPixelRatio(prFor(q));
   const m = shadowFor(q); sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   $('bQual').textContent = 'Nét: ' + QNAME[q]; resize();
 }
-$('bQual').onclick = () => setQuality(TOUCH ? (quality === 'cao' ? 'thap' : 'cao') : ({ thap: 'cao', cao: 'max', max: 'thap' })[quality] || 'max');
-$('bQual').textContent = 'Nét: ' + (QNAME[quality] || 'Cao');
+$('bQual').onclick = () => setQuality(TOUCH ? (quality === 'cao' ? 'thap' : 'cao') : ({ tu: 'thap', thap: 'cao', cao: 'max', max: 'tu' })[quality] || 'tu');
+$('bQual').textContent = 'Nét: ' + (QNAME[quality] || 'Tự động');
 const shakeTxt = () => { $('bShake').textContent = 'Rung: ' + (shakeOn ? 'Bật' : 'Tắt'); };
 $('bShake').onclick = () => { shakeOn = !shakeOn; if (!shakeOn) shakeT = shakeA = 0; try { localStorage.setItem('td_rung', shakeOn ? 'bat' : 'tat'); } catch (e) { } shakeTxt(); };
 shakeTxt();
@@ -2939,16 +2955,38 @@ function showGhost(i) {
   ghost.material.color.setHex(ok ? 0x7bd88f : 0xff5f56);
 }
 // lấy đúng kích thước khung vẽ đang hiển thị (iPhone đổi chiều cao khi thanh địa chỉ ẩn/hiện, có tai thỏ) để hình không bị méo
-function resize() { const r = renderer.domElement.getBoundingClientRect(), w = Math.max(1, Math.round(r.width || innerWidth)), h = Math.max(1, Math.round(r.height || innerHeight)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); const port = w < h; if (resize.port !== port) { resize.port = port; applyDir(); fitView(); } else if (!resize.fw || Math.abs(w - resize.fw) / resize.fw > 0.15 || Math.abs(h - resize.fh) / resize.fh > 0.2) fitView(); clampCam(); }
+function resize() { if (quality === 'tu') renderer.setPixelRatio(autoPr()); const r = renderer.domElement.getBoundingClientRect(), w = Math.max(1, Math.round(r.width || innerWidth)), h = Math.max(1, Math.round(r.height || innerHeight)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); const port = w < h; if (resize.port !== port) { resize.port = port; applyDir(); fitView(); } else if (!resize.fw || Math.abs(w - resize.fw) / resize.fw > 0.15 || Math.abs(h - resize.fh) / resize.fh > 0.2) fitView(); clampCam(); }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 300));
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(renderer.domElement);
 
 // ================= VÒNG LẶP =================
+// đo số khung hình/giây; Nét Tự động: dưới 50 thì hạ độ phân giải 1 nấc, hạ mà không nhanh hơn thì trả lại (nghẽn không phải do card đồ họa)
+const AF = { at: 0, skip: 0, n: 0, t: 0, fps: 0, was: 0, lock: 0, good: 0, bad: 0, up: 0 };
+function autoRes() {
+  const at = performance.now(), ms = at - AF.at; AF.at = at; if (AF.skip > 0) { AF.skip--; return; } // vài khung đầu sau khi đổi độ phân giải không tính
+  if (ms > 1000) { AF.n = AF.t = 0; return; } // vừa chuyển cửa sổ hoặc khựng 1 lần: bỏ mẫu này
+  AF.n++; AF.t += ms; if (AF.t < 1500) return;
+  AF.fps = AF.n * 1000 / AF.t; AF.n = AF.t = 0; fpsUi();
+  if (quality !== 'tu') return;
+  const set = i => { autoI = i; resize(); AF.n = AF.t = 0; AF.skip = 4; };
+  if (AF.was) { const w = AF.was; AF.was = 0; if (AF.fps < w * 1.06) { AF.lock = 20; return set(autoI - 1); } }
+  if (AF.lock > 0) { AF.lock--; return; }
+  if (AF.fps < 50) {
+    AF.good = 0; if (++AF.bad < 2) return; AF.bad = 0; // chậm 2 lần đo liền mới hạ
+    if (autoI < ARES.length - 1) { AF.was = AF.fps; set(autoI + 1); }
+    if (autoI >= 2) try { localStorage.setItem('td_yeu', '1'); } catch (e) { } // lần mở sau dùng khối đơn giản
+  } else if (AF.bad = 0, AF.fps > 57 && autoI > 0 && AF.up < 3) { if (++AF.good >= 20) { AF.good = 0; AF.up++; set(autoI - 1); } } else AF.good = 0;
+}
+// F8: xem số khung hình/giây, card đồ họa đang dùng, độ phân giải vẽ
+let fpsOn = false;
+function fpsUi() { const m = $('fps'); m.style.display = fpsOn ? 'block' : 'none'; if (fpsOn) m.textContent = (AF.fps ? Math.round(AF.fps) : '...') + ' khung/giây · ' + renderer.domElement.width + 'x' + renderer.domElement.height + ' · ' + renderer.info.render.calls + ' lần vẽ · ' + (GPU || 'không rõ card'); }
+addEventListener('keydown', e => { if (e.key === 'F8') { e.preventDefault(); fpsOn = !fpsOn; fpsUi(); } });
 let last = performance.now();
 let rafAt = performance.now();
 function loop(now, bg) {
+  if (bg !== true && !document.hidden) autoRes();
   if (bg !== true) rafAt = performance.now();
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   if (!S.paused && !S.over && !S.offer) for (let k = 0; k < S.speed; k++) update(dt);
