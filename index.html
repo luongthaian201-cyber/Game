@@ -113,6 +113,7 @@ button:disabled{opacity:.45;cursor:default}
   <button id="bSpeed" class="stat">x1</button>
   <button id="bAutoM" class="stat">🔁 Tự nâng</button>
   <button id="bAutoAll" class="stat" style="display:none">Tất cả</button>
+  <button id="bWallA" class="stat" title="Tự xây tường thành đường chữ chi khi đủ vàng">🧱 Tự xây: Tắt</button>
   <button id="bPlace" class="stat" title="Tự đặt tháp hợp nhất lên các ô tường còn trống khi đủ vàng">Tự xếp: Tắt</button>
   <button id="bPause" class="stat">Tạm dừng</button>
   <button id="bMap" class="stat">Bản đồ</button>
@@ -2176,9 +2177,9 @@ function newGame() {
   if (S) { for (const o of [...S.enemies, ...S.shots, ...S.cars, ...(S.clouds || []), ...(S.zones || [])]) scene.remove(o.g); for (const k in S.walls) if (S.walls[k]) scene.remove(S.walls[k]); for (const t of S.towers) { scene.remove(t.g); if (t.arw) scene.remove(t.arw); } for (const o of S.pre || []) scene.remove(o.m); }
   S = { money: CFG.startMoney, hp: CFG.baseHp, wave: 0, walls: new Array(N).fill(null), towerAt: new Array(N).fill(null), towers: [], enemies: [], shots: [], cars: [],
     queue: [], spawnT: 0, streams: [], countdown: CFG.firstDelay, speed: 1, paused: false, over: false, tool: 'wall', sel: null, time: 0,
-    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, ha: 0, hs: 0, haT: 0, acd: {}, aim: null, autoT: 0, ap: false, apT: 0, apWait: false, apSkip: {}, autoMode: false, wallT: new Array(N).fill(0), wallP: new Array(N).fill(0), rallyT: 0, pre: [], preT: 0, preRes: 0 };
+    zones: [], clouds: [], gems: {}, cards: [], offer: null, kp: 0, sk: { bom: 0, bang: 0, dau: 0 }, ha: 0, hs: 0, haT: 0, acd: {}, aim: null, autoT: 0, aw: false, awT: 0, ap: false, apT: 0, apWait: false, apSkip: {}, autoMode: false, wallT: new Array(N).fill(0), wallP: new Array(N).fill(0), rallyT: 0, pre: [], preT: 0, preRes: 0 };
   calcCards(); calcWallAdj(); if ($('cards')) $('cards').style.display = 'none';
-  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); apUi(); if ($('bAutoM')) autoUi(); $('over').style.display = 'none';
+  S.dist = bfs(wallMask()); drawPath(); setTool(B3 ? null : 'wall'); select(null); ui(); skUi(); apUi(); awUi(); if ($('bAutoM')) autoUi(); $('over').style.display = 'none';
 }
 const wallMask = (extra = -1) => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = S.walls[i] || MASK0[i] ? 1 : 0; if (extra >= 0) w[extra] = 1; return w; };
 function canWall(i) {
@@ -2447,11 +2448,61 @@ function preTick(dt) {
     floatText(cx(ci(o.i)), 2, cz(ri(o.i)), '✔ ' + (o.k === 'wall' ? 'Tường' : TOWERS[o.k].names[0]), '#ffd34d'); preDel(n--); ui();
   }
 }
+// ---------- tự xây tường: mê cung chữ chi (các hàng tường cách 1 ô, chừa lối ở đầu/cuối xen kẽ) ----------
+// AW.empty: số ô tường chưa có tháp tối đa, để còn vàng cho tháp
+const AW = { empty: 1 };
+let awPlan = null;
+function awMakePlan() {
+  const ex = ENTRY.reduce((a, i) => a + cx(ci(i)), 0) / ENTRY.length, ez = ENTRY.reduce((a, i) => a + cz(ri(i)), 0) / ENTRY.length;
+  const bx = BASEPOS.x, bz = BASEPOS.z, plan = [];
+  if (Math.abs(bx - ex) < 1 && Math.abs(bz - ez) < 1) {
+    // căn cứ ở giữa: các vòng tường vuông quanh căn cứ (cách 1 ô), mỗi vòng chừa 1 lối ở góc, góc đổi chiều qua từng vòng
+    const c0 = Math.round(bx + COLS / 2 - 0.5), r0 = Math.round(bz + ROWS / 2 - 0.5), D = Math.min(c0, r0, COLS - 1 - c0, ROWS - 1 - r0) - 1;
+    const rings = []; for (let d = 2; d <= D; d += 2) rings.push(d); // vòng trong trước: 4 dòng quái dồn về đây
+    for (const d of rings) { const sg = (d / 2) % 2 ? 1 : -1; for (let dc = -d; dc <= d; dc++) for (let dr = -d; dr <= d; dr++) { if (Math.max(Math.abs(dc), Math.abs(dr)) !== d || (dc === sg * d && dr === sg * d)) continue; plan.push(idx(c0 + dc, r0 + dr)); } }
+    return plan;
+  }
+  const vert = Math.abs(bx - ex) >= Math.abs(bz - ez), A = vert ? COLS : ROWS, B = vert ? ROWS : COLS;
+  const lines = []; for (let a = 2; a <= A - 3; a += 2) lines.push(a);
+  const mid = (A - 1) / 2; lines.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid)); // xây từ giữa sân ra hai bên
+  for (const a of lines) { const gapEnd = (a / 2) % 2 ? B - 1 : 0; for (let k = 0; k < B; k++) { const b = gapEnd ? k : B - 1 - k; if (b === gapEnd) continue; plan.push(vert ? idx(a, b) : idx(b, a)); } }
+  return plan;
+}
+const awLen = d => ENTRY.reduce((a, j) => a + (d[j] >= 1e9 ? 0 : d[j]), 0);
+function awBest() {
+  awPlan ||= awMakePlan();
+  // trong kế hoạch, chọn ô làm đường dài thêm nhiều nhất, rồi ô sát đường quái nhất (tháp đặt lên bắn được ngay)
+  const pts = apRoute(), L0 = awLen(S.dist); let pb = -1, ps = -1;
+  for (const i of awPlan) {
+    if (S.walls[i] || !canWall(i)) continue;
+    const x = cx(ci(i)), z = cz(ri(i)); let cov = 0; for (const p of pts) if ((p.x - x) ** 2 + (p.z - z) ** 2 <= 6.25) cov++;
+    const sc = (awLen(bfs(wallMask(i))) - L0) * 3 + cov; if (sc > ps) { ps = sc; pb = i; }
+  }
+  if (pb >= 0) return pb;
+  // hết kế hoạch (hoặc căn cứ ở giữa): chọn ô làm đường quái dài thêm nhiều nhất
+  let best = -1, bg = 0;
+  for (let i = 0; i < N; i++) {
+    if (S.walls[i] || ROCK[i] || WATER[i] || BRIDGE[i] || isEntry(i) || isBase(i) || MASK0[i]) continue;
+    if (S.enemies.some(e => e.cur === i || e.tc === i)) continue;
+    const d = bfs(wallMask(i)); if (ENTRY.some(j => d[j] >= 1e9) || S.enemies.some(e => e.cur >= 0 && d[e.cur] >= 1e9)) continue;
+    const g = awLen(d) - L0; if (g > bg) { bg = g; best = i; }
+  }
+  return best >= 0 ? best : null;
+}
+function awTick(dt) {
+  if ((S.awT -= dt) > 0) return; S.awT = 0.5;
+  const empty = S.walls.reduce((a, w, i) => a + (w && !S.towerAt[i] ? 1 : 0), 0);
+  if (empty >= AW.empty || S.money - (S.preRes || 0) < WC()) return;
+  const i = awBest(); if (i === null || i === undefined) return;
+  placeWall(i); floatText(cx(ci(i)), 1.6, cz(ri(i)), '🧱', '#ffd34d'); ui();
+}
+function awUi() { $('bWallA').textContent = '🧱 Tự xây: ' + (S.aw ? 'Bật' : 'Tắt'); }
 function apUi() { $('bPlace').textContent = 'Tự xếp: ' + (S.ap ? 'Bật' : 'Tắt'); }
 function update(dt) {
   S.time += dt;
   enShadowTick(dt);
   if (S.pre.length) preTick(dt);
+  if (S.aw && !B3) awTick(dt);
   if (S.ap) apTick(dt);
   // tự nâng cấp: tháp bật tự nâng sẽ nâng khi đủ vàng (rẻ nhất trước); tới cấp 4 dừng để người chơi chọn nhánh
   if ((S.autoT -= dt) <= 0 && !(S.ap && S.apWait)) { S.autoT = 0.5; for (;;) { let b = null, bp = 1e9; for (const t of S.towers) { if (!t.auto || (t.lv === 2 && t.br < 0)) continue; const p = upPrice(t); if (p && p <= S.money - (S.preRes || 0) && p < bp) { bp = p; b = t; } } if (!b) break; b.autoUp = 1; upgrade(b); b.autoUp = 0; } }
@@ -2843,6 +2894,10 @@ const sndTxt = () => { $('bSnd').textContent = ['🔇', '🔉', '🔊'][sndLv]; 
 $('bSnd').onclick = () => { sndLv = (sndLv + 2) % 3; try { localStorage.setItem('td_tieng', sndLv); } catch (e) { } sndVol(); sndTxt(); snd('the'); flash('Âm thanh: ' + ['Tắt', 'Nhỏ', 'To'][sndLv]); };
 sndTxt();
 $('bView').onclick = () => { topView = !topView; applyDir(); $('bView').textContent = topView ? 'Nhìn chéo' : 'Nhìn từ trên'; fitView(); clampCam(); };
+$('bWallA').onclick = () => {
+  if (B3) return flash('Chế độ Không tường: không xây tường');
+  S.aw = !S.aw; S.awT = 0; awUi(); flash(S.aw ? 'Tự xây tường thành đường chữ chi khi đủ vàng (giữ tối đa ' + AW.empty + ' ô tường trống chờ tháp)' : 'Đã tắt tự xây tường');
+};
 $('bPlace').onclick = () => {
   S.ap = !S.ap; S.apT = 0; S.apWait = false; S.apSkip = {}; apUi();
   flash(!S.ap ? 'Đã tắt tự xếp tháp' : B3 ? 'Tự xếp tháp lên bệ trống khi đủ vàng' : Object.values(S.walls).some(Boolean) ? 'Tự xếp tháp lên ô tường trống khi đủ vàng' : 'Hãy xây tường, tháp sẽ tự xếp lên');
@@ -3060,7 +3115,7 @@ function saveGame() {
   const d = { v: 1, cols: COLS, rows: ROWS, money: S.money, hp: S.hp, wave: S.wave, countdown: S.countdown,
     walls: S.walls.map((w, i) => w ? i : -1).filter(i => i >= 0),
     towers: S.towers.map(t => ({ type: t.type, lv: t.lv, i: t.i, spent: t.spent, br: t.br, star: t.star, kills: t.kills, gem: t.gem, auto: !!t.auto })),
-    gems: S.gems, cards: S.cards, offer: S.offer, pre: S.pre.map(o => [o.i, o.k]), ap: S.ap, apSkip: S.apSkip, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0), wallP: S.wallP.map(v => Math.round(v * 10) / 10),
+    gems: S.gems, cards: S.cards, offer: S.offer, pre: S.pre.map(o => [o.i, o.k]), ap: S.ap, aw: S.aw, apSkip: S.apSkip, kp: S.kp, sk: S.sk, ha: S.ha, hs: S.hs, haT: S.haT, wallT: S.wallT.map((w, i) => w ? i * 4 + w : -1).filter(x => x >= 0), wallP: S.wallP.map(v => Math.round(v * 10) / 10),
     enemies: S.enemies.filter(e => !e.dead).map(e => ({ type: e.type, tier: e.tier, boss: e.boss, hp: e.hp, maxHp: e.maxHp, reward: e.reward, x: e.x, z: e.z, cur: e.cur, tc: e.tc })),
     pending: [...S.queue, ...S.streams.flatMap(st => st.q)] };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
@@ -3073,7 +3128,7 @@ function loadGame() {
     for (const o of d.towers) { const t = placeTower(o.i, o.type); Object.assign(t, { lv: o.lv, spent: o.spent, br: o.br ?? -1, star: o.star || 0, kills: o.kills || 0, gem: o.gem || null, auto: !!o.auto }); buildTowerMesh(t); }
     if (Array.isArray(d.wallP) && d.wallP.length === N) S.wallP = d.wallP;
     for (const x of d.wallT || []) { const i = x >> 2; if (S.walls[i]) { S.wallT[i] = x & 3; wallDeco(i); } } calcWallAdj();
-    S.ap = !!d.ap; S.apSkip = d.apSkip || {}; apUi(); S.kp = d.kp || 0; S.ha = d.ha || 0; S.hs = d.hs || 0; S.haT = d.haT || 0; S.sk = Object.assign({ bom: 0, bang: 0, dau: 0 }, d.sk || {}); skUi(); S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
+    S.ap = !!d.ap; S.aw = !!d.aw; awUi(); S.apSkip = d.apSkip || {}; apUi(); S.kp = d.kp || 0; S.ha = d.ha || 0; S.hs = d.hs || 0; S.haT = d.haT || 0; S.sk = Object.assign({ bom: 0, bang: 0, dau: 0 }, d.sk || {}); skUi(); S.gems = d.gems || {}; S.cards = d.cards || []; S.offer = d.offer || null; calcCards(); showCards();
     for (const o of d.enemies) { spawn(o); const e = S.enemies[S.enemies.length - 1]; Object.assign(e, { hp: o.hp, maxHp: o.maxHp, x: o.x, z: o.z, cur: o.cur, tc: o.tc }); e.g.position.set(e.x, 0, e.z); }
     if (d.pending && d.pending.length) S.streams.push({ q: d.pending, t: 0 });
     Object.assign(S, { money: d.money, hp: d.hp, wave: d.wave, countdown: d.countdown });
